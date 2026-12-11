@@ -1,0 +1,25 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # Capacitor packages must move together, and a major version needs a
+      # newer Node/JDK and an Android project check. Upgrade by hand.
+      - dependency-name: "@capacitor/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@aparajita/capacitor-secure-storage"
+        update-types: ["version-update:semver-major"]
+    groups:
+      capacitor:
+        patterns: ["@capacitor/*"]

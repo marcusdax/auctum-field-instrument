@@ -4,7 +4,7 @@ Offline-first web and Android instrument for the coffee field: farmers and colle
 
 Repurposed from [`fieldwright-spatial-instrument`](https://github.com/marcusdax/fieldwright-spatial-instrument), a roof-survey instrument whose consent-to-seal evidence chain, offline edge AI, GPS walk capture and Android build carry over almost unchanged.
 
-> **Status: v0.3.** Plot Walk is built and is the whole app for now. The inherited roof-survey code is kept for parts in `legacy/`, outside the build. The AUCTUM domain core in `src/auctum/` (EUDR plot checks, container seal, floor and pass-through checks) is implemented and tested. The new field modes are designed in `docs/` and scheduled in `docs/PLAN.md`.
+> **Status: v0.4.** Plot Walk is built and is the whole app for now. Saved plots are encrypted on the phone, and Firestore rules for importer tenants are written and tested. The inherited roof-survey code is kept for parts in `legacy/`, outside the build. The AUCTUM domain core in `src/auctum/` (EUDR plot checks, container seal, floor and pass-through checks) is implemented and tested. The new field modes are designed in `docs/` and scheduled in `docs/PLAN.md`.
 
 ## Who it is for
 
@@ -24,11 +24,16 @@ Repurposed from [`fieldwright-spatial-instrument`](https://github.com/marcusdax/
 - `src/auctum/plotWalk.ts` + `src/components/auctum/PlotWalkScreen.tsx`: Plot Walk, from consent to sealed, verifiable plot (see `docs/PLAN.md`, slice 1).
 - `src/field/chain.ts`: the inherited SHA-256 consent-to-seal chain, extended with AUCTUM record kinds.
 
+## Download
+
+The Android app (debug build for pilots) is on the Releases page; each push to `main` updates it after all checks pass.
+
 ## Run it
 
 ```bash
 npm ci
-npm test          # 21 tests: AUCTUM checks and Plot Walk
+npm test          # 30 tests: AUCTUM checks, Plot Walk, encrypted storage
+npm run test:rules # 21 Firestore rules tests (starts the emulator; needs Java 21+)
 npm run typecheck
 npm run dev       # dev server on http://localhost:3000
 ```
@@ -42,4 +47,5 @@ No API keys are needed yet. `firebase-applet-config.json` holds placeholders: cr
 - `docs/VISION_PIPELINE.md`: Roboflow models for green-bean defects, leaf disease and labels
 - `docs/IMPORTER_DESK_GEMINI.md`: Google Cloud Gemini workbench features for the Importer's Desk
 - `docs/PLAN.md`: build plan in vertical slices
+- `docs/SECURITY.md`: phone encryption, Firestore rules, CI
 - `docs/adr/`: decision records

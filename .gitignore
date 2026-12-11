@@ -3,3 +3,4 @@ dist/
 android/
 .DS_Store
 node_modules
+*-debug.log

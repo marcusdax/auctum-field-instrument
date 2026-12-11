@@ -25,11 +25,18 @@ const btnPrimary = "inline-flex min-h-11 items-center justify-center gap-1.5 bor
 const input = "mt-1 min-h-11 w-full border border-line-strong bg-paper px-3 text-sm";
 
 export function PlotWalkScreen() {
-  const { draft, sealed, setDraft, addSealed, resetDraft } = usePlotWalk();
+  const { draft, sealed, setDraft, addSealed, resetDraft, status, notice, saveError, storage, hydrate, dismissNotice } = usePlotWalk();
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
   // Practice plots never count as registered land, so they cannot block a real farm.
   const registered = useMemo(() => sealed.filter((s) => !s.demo).map((s) => s.plot), [sealed]);
   const review = useMemo(() => reviewDraft(draft, registered), [draft, registered]);
   const step = !draft.consent ? "consent" : "walk";
+
+  if (status === "loading") {
+    return <p className="mx-auto max-w-3xl p-4 text-sm text-sage">Unlocking saved plots on this phone…</p>;
+  }
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
@@ -40,7 +47,22 @@ export function PlotWalkScreen() {
           Read the consent script, walk the boundary with the farmer, fix anything the checks flag, then seal. Works with no
           signal; sealed plots wait on this phone until they sync.
         </p>
+        <p className="mt-1 stat text-xs text-sage">Storage: {storage}</p>
       </header>
+
+      {notice && (
+        <div role="status" className="border-l-2 border-review bg-paper-warm p-3 text-sm">
+          <p>{notice}</p>
+          <button type="button" className="mt-2 text-xs underline" onClick={dismissNotice}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      {saveError && (
+        <p role="alert" className="border-l-2 border-oxblood bg-paper-warm p-3 text-sm">
+          {saveError}
+        </p>
+      )}
 
       {step === "consent" ? (
         <ConsentStep draft={draft} onConsent={(d) => setDraft(d)} />
@@ -354,7 +376,7 @@ function SealStep(props: {
   sealable: boolean;
   blockers: WalkFinding[];
   registered: SealedPlot["plot"][];
-  onSealed: (s: SealedPlot) => void;
+  onSealed: (s: SealedPlot) => Promise<boolean>;
   onDiscard: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -376,8 +398,8 @@ function SealStep(props: {
             const out = await sealPlotWalk(props.draft, props.registered, new Date().toISOString());
             setBusy(false);
             if (out.ok) {
-              props.onSealed(out.sealed);
-              setMsg(`Sealed ${out.sealed.plotId}.`);
+              const saved = await props.onSealed(out.sealed);
+              setMsg(saved ? `Sealed and saved ${out.sealed.plotId}.` : "Sealed, but not saved on this phone. Fix the storage problem above, then seal again.");
             } else setMsg(out.findings.map((f) => f.remedy).join(" "));
           }}
         >
