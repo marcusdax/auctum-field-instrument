@@ -4,7 +4,7 @@ Offline-first web and Android instrument for the coffee field: farmers and colle
 
 Repurposed from [`fieldwright-spatial-instrument`](https://github.com/marcusdax/fieldwright-spatial-instrument), a roof-survey instrument whose consent-to-seal evidence chain, offline edge AI, GPS walk capture and Android build carry over almost unchanged.
 
-> **Status: v0.2.** Plot Walk is built and opens first. The inherited roof-survey UI sits behind a "Legacy instrument" tab until it is removed. The AUCTUM domain core in `src/auctum/` (EUDR plot checks, container seal, floor and pass-through checks) is implemented and tested. The new field modes are designed in `docs/` and scheduled in `docs/PLAN.md`.
+> **Status: v0.3.** Plot Walk is built and is the whole app for now. The inherited roof-survey code is kept for parts in `legacy/`, outside the build. The AUCTUM domain core in `src/auctum/` (EUDR plot checks, container seal, floor and pass-through checks) is implemented and tested. The new field modes are designed in `docs/` and scheduled in `docs/PLAN.md`.
 
 ## Who it is for
 
@@ -28,12 +28,12 @@ Repurposed from [`fieldwright-spatial-instrument`](https://github.com/marcusdax/
 
 ```bash
 npm ci
-npm test          # 24 tests: AUCTUM core + inherited heat-safety model
+npm test          # 21 tests: AUCTUM checks and Plot Walk
 npm run typecheck
-npm run dev       # Express + Vite dev server
+npm run dev       # dev server on http://localhost:3000
 ```
 
-Set `GEMINI_API_KEY` and `VITE_GOOGLE_MAPS_API_KEY` from `.env.example`. `firebase-applet-config.json` holds placeholders: create a new Firebase project for AUCTUM Field rather than reusing Fieldwright's (see `docs/adr/0002-separate-firebase-project.md`).
+No API keys are needed yet. `firebase-applet-config.json` holds placeholders: create a new Firebase project for AUCTUM Field rather than reusing Fieldwright's (see `docs/adr/0002-separate-firebase-project.md`).
 
 ## Documents
 

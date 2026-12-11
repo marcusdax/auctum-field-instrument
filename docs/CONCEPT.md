@@ -17,6 +17,8 @@ Every mode ends the same way Fieldwright does: records hash-chained on the devic
 
 ## What each Fieldwright part becomes
 
+Since v0.3 the Fieldwright files below live in `legacy/` (outside the build) until their slice rebuilds them; `src/field/chain.ts` is the exception and stays in the app.
+
 | Fieldwright part | File | AUCTUM use | Change |
 | --- | --- | --- | --- |
 | Consent-to-seal chain | `src/field/chain.ts` | Evidence for every field act | Six record kinds added (done) |

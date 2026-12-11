@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish this build as a GitHub pre-release"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -60,28 +65,31 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Prepare release APK asset
+      - name: Prepare APK
+        id: apk
         run: |
+          VERSION=$(node -p "require('./package.json').version")
           mkdir -p release-artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk release-artifacts/fieldwright-spatial-instrument-v1.0.0.apk
-          ls -lh release-artifacts/fieldwright-spatial-instrument-v1.0.0.apk
+          APK="release-artifacts/auctum-field-${VERSION}-debug.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          ls -lh "$APK"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "path=$APK" >> "$GITHUB_OUTPUT"
 
+      # Every push: the APK is kept as a private workflow artifact (visible to repo members).
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: fieldwright-spatial-instrument-apk
-          path: release-artifacts/fieldwright-spatial-instrument-v1.0.0.apk
+          name: auctum-field-apk
+          path: ${{ steps.apk.outputs.path }}
 
-      - name: Publish public GitHub Release with APK
+      # Only when someone runs the workflow by hand with "publish" ticked.
+      - name: Publish GitHub pre-release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.0-android"
-          APK="release-artifacts/fieldwright-spatial-instrument-v1.0.0.apk"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
-          else
-            gh release create "$TAG" "$APK" \
-              --title "Fieldwright Spatial Instrument v1.0.0 (Android APK)" \
-              --notes "Installable Android APK packaging the Fieldwright Spatial Survey Instrument (RoofStructNet / YOLOv8-OBB / OBMv2 / SAM 2 / PaddleOCR / 3DGS + RFC SHA-256 Merkle Vault + GNSS/Camera permissions + HTTPS Web Crypto origin)."
-          fi
+          TAG="v${{ steps.apk.outputs.version }}-android"
+          gh release create "$TAG" "${{ steps.apk.outputs.path }}" --prerelease \
+            --title "AUCTUM Field ${{ steps.apk.outputs.version }} (Android, debug build)" \
+            --notes "Debug build for pilot testing. Not for production use."

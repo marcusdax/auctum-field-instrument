@@ -15,7 +15,7 @@ export default defineConfig({
         id: "/",
         name: "AUCTUM Field Instrument",
         short_name: "AUCTUM Field",
-        description: "Offline-first mobile roof and structure survey instrument, sealed on device and filed to Atlas.",
+        description: "Offline-first field instrument for coffee origin: map plots with farmer consent, check them against EUDR, and seal the evidence on the phone.",
         theme_color: "#F1F2EA",
         background_color: "#F1F2EA",
         display: "standalone",

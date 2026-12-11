@@ -1,7 +1,7 @@
 {
   "name": "auctum-field-instrument",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -10,7 +10,7 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "test": "tsx --test src/auctum/*.test.ts src/field/wbgtSafety.test.ts"
+    "test": "tsx --test src/auctum/*.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.1",

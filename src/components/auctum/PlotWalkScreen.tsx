@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Download, Footprints, MapPin, Play, RotateCcw, ShieldCheck, Square, Undo2 } from "lucide-react";
 import { downloadTextFile } from "@/field/chain";
-import { acquireScreenWakeLock } from "@/field/wbgtSafety";
+import { acquireScreenWakeLock } from "@/auctum/device";
 import { CONSENT_SCRIPT } from "@/auctum/consentScript";
 import {
   addFix,
