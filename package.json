@@ -45,7 +45,7 @@
     "firebase-tools": "^15.39.0",
     "tailwindcss": "^4.0.14",
     "typescript": "^5.7.2",
-    "vite": "^6.2.2",
+    "vite": "^8.4.1",
     "vite-plugin-pwa": "^2.0.0"
   }
 }
