@@ -149,14 +149,14 @@ service cloud.firestore {
 
       match /plots/{plotId} {
         allow get: if isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isOwner(userId); // path scopes to the owner; create enforces ownerId == userId
         allow create: if isOwner(userId) && validCollectorPlot(userId, plotId);
         allow update, delete: if false;
       }
 
       match /memos/{memoId} {
         allow get: if isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isOwner(userId); // path scopes to the owner; create enforces ownerId == userId
         allow create: if isOwner(userId) && validAudioMemo(userId, memoId);
         allow update, delete: if false;
       }
