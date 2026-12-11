@@ -5,7 +5,7 @@ Vertical slices: each one ends with something a person can use in the field.
 | Slice | Delivers | Main files | Done when |
 | --- | --- | --- | --- |
 | 0. Fork and core (this commit) | Repo, rebranded ids, AUCTUM record kinds, domain checks with tests | `src/auctum/*`, `src/field/chain.ts` | `npm test` and `npm run typecheck` pass |
-| 1. Plot Walk | Consent, boundary walk, checks on screen, sealed plot packet, GeoJSON export | `model.ts`, `GoogleFieldMap.tsx`, new `PlotWalk.tsx` | A collector maps a real plot in Đắk Lắk offline and the packet verifies |
+| 1. Plot Walk (built; field trial pending) | Consent, boundary walk, checks on screen, sealed plot packet, GeoJSON export | `src/auctum/plotWalk.ts`, `plotStore.ts`, `consentScript.ts`, `src/components/auctum/PlotWalkScreen.tsx` | A collector maps a real plot in Đắk Lắk offline and the packet verifies |
 | 2. Strip the roof | Remove `RoofStage`, roof prompts in `server.ts`, Fieldwright APK URL and User-Agent | `server.ts`, components | No roof wording left in the app |
 | 3. Device security | Encrypted local store on Android; tenant Firestore rules | `firestore.rules`, storage layer | Rules tests cover the Dirty Dozen payloads for the new paths |
 | 4. Intake QC | Tray camera, moisture and weight entry, defect model (bootstrap), exceptions | `PhoneCameraRig.tsx`, `edgeAi.ts` | A QC lead grades 20 trays; counts match a Q-grader within agreed tolerance |
@@ -19,3 +19,19 @@ Vertical slices: each one ends with something a person can use in the field.
 2. Moisture specification: 11.0–12.5% or 10.5–12.5%.
 3. Container scale tolerance (the tests use 0.5%).
 4. Who signs a seal: device, person or tenant key.
+
+## Slice 1 notes: Plot Walk
+
+Built:
+- Consent step: script read in Vietnamese or English (version recorded), farmer and collector register codes (names and phone numbers refused), how the farmer agreed.
+- Walk step: boundary or single point; GPS fixes worse than 10 m are skipped, corners kept every 3 m, screen kept awake; undo; live corner count, accuracy and gap to start; offline sketch of the walk.
+- Checks run on every fix: consent, walk closed within 15 m, EUDR point-vs-boundary rule (more than 4 ha needs a boundary), self-crossing, area against the farmer's stated area, overlap with plots sealed on this phone.
+- Seal: CONSENT → PLOT_WALK → SEAL records. The chain holds the map's SHA-256, never raw coordinates or names. Verify catches any edit to records or map.
+- Export: GeoJSON (six decimals) and the evidence records.
+- Practice walk: a sample 1 ha plot to train collectors; sealed as practice and never counted as registered land.
+
+Before the field trial:
+1. Have the Vietnamese consent text reviewed by a native speaker and by counsel (Decree 13/2023).
+2. Android: after `npx cap add android`, add `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` to `android/app/src/main/AndroidManifest.xml` (the `android/` folder is generated, so it is not in the repo).
+3. The walk only records while the screen is on. Collectors keep the app open while walking; background GPS is a native plugin decision for later.
+4. Overlap checks only see plots sealed on the same phone until desk sync (slice 7) shares a register.

@@ -4,7 +4,7 @@ Offline-first web and Android instrument for the coffee field: farmers and colle
 
 Repurposed from [`fieldwright-spatial-instrument`](https://github.com/marcusdax/fieldwright-spatial-instrument), a roof-survey instrument whose consent-to-seal evidence chain, offline edge AI, GPS walk capture and Android build carry over almost unchanged.
 
-> **Status: v0.1 concept build.** The roof-survey UI still runs as inherited. The AUCTUM domain core in `src/auctum/` (EUDR plot checks, container seal, floor and pass-through checks) is implemented and tested. The new field modes are designed in `docs/` and scheduled in `docs/PLAN.md`.
+> **Status: v0.2.** Plot Walk is built and opens first. The inherited roof-survey UI sits behind a "Legacy instrument" tab until it is removed. The AUCTUM domain core in `src/auctum/` (EUDR plot checks, container seal, floor and pass-through checks) is implemented and tested. The new field modes are designed in `docs/` and scheduled in `docs/PLAN.md`.
 
 ## Who it is for
 
@@ -21,13 +21,14 @@ Repurposed from [`fieldwright-spatial-instrument`](https://github.com/marcusdax/
 - `src/auctum/eudrPlot.ts`: point-versus-polygon rule (polygons for plots of more than 4 ha), geodesic area, self-intersection, rounded-coordinate warning, overlap with registered plots, six-decimal GeoJSON export.
 - `src/auctum/containerSeal.ts`: mass balance in integer grams with the working shown line by line; blocks the seal outside tolerance and says why.
 - `src/auctum/passThrough.ts`: $3.00/lb floor on verified 80+ lots and the 80% farmer pass-through, in exact cents, rounding in the farmer's favour.
+- `src/auctum/plotWalk.ts` + `src/components/auctum/PlotWalkScreen.tsx`: Plot Walk, from consent to sealed, verifiable plot (see `docs/PLAN.md`, slice 1).
 - `src/field/chain.ts`: the inherited SHA-256 consent-to-seal chain, extended with AUCTUM record kinds.
 
 ## Run it
 
 ```bash
 npm ci
-npm test          # 16 tests: AUCTUM core + inherited heat-safety model
+npm test          # 24 tests: AUCTUM core + inherited heat-safety model
 npm run typecheck
 npm run dev       # Express + Vite dev server
 ```
