@@ -23,7 +23,7 @@
     "@vis.gl/react-google-maps": "^1.10.2",
     "eslint": "^10.16.0",
     "express": "^5.3.0",
-    "firebase": "^13.4.0",
+    "firebase": "^13.5.0",
     "jspdf": "^4.2.1",
     "jszip": "^3.10.2",
     "lucide-react": "^0.468.0",
