@@ -1,0 +1,12 @@
+{
+  "name": "Fieldwright Spatial Instrument",
+  "description": "Offline-first mobile roof and structure survey instrument, sealed on device and filed to Atlas with Google Maps, Firestore sync, Decisions triage, and live voice assistance.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

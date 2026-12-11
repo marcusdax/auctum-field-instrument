@@ -1,0 +1,87 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install dependencies & build web bundle
+        run: |
+          npm install --no-audit --no-fund
+          npm run typecheck
+          npm run build
+
+      - name: Generate Capacitor Android project & configure permissions
+        run: |
+          npx cap add android
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          node -e '
+            const fs = require("fs");
+            let xml = fs.readFileSync("android/app/src/main/AndroidManifest.xml", "utf8");
+            const perms = [
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.CAMERA"
+            ];
+            for (const p of perms) {
+              if (!xml.includes(p)) {
+                xml = xml.replace("<application", `    <uses-permission android:name="${p}" />\n    <application`);
+              }
+            }
+            fs.writeFileSync("android/app/src/main/AndroidManifest.xml", xml);
+          '
+          npx cap sync android
+
+      - name: Build Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare release APK asset
+        run: |
+          mkdir -p release-artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-artifacts/fieldwright-spatial-instrument-v1.0.0.apk
+          ls -lh release-artifacts/fieldwright-spatial-instrument-v1.0.0.apk
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fieldwright-spatial-instrument-apk
+          path: release-artifacts/fieldwright-spatial-instrument-v1.0.0.apk
+
+      - name: Publish public GitHub Release with APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.0-android"
+          APK="release-artifacts/fieldwright-spatial-instrument-v1.0.0.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "Fieldwright Spatial Instrument v1.0.0 (Android APK)" \
+              --notes "Installable Android APK packaging the Fieldwright Spatial Survey Instrument (RoofStructNet / YOLOv8-OBB / OBMv2 / SAM 2 / PaddleOCR / 3DGS + RFC SHA-256 Merkle Vault + GNSS/Camera permissions + HTTPS Web Crypto origin)."
+          fi

@@ -1,0 +1,498 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 180
+        && data.role == 'inspector'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFieldParcel(data, userId, parcelId) {
+      return data.keys().hasAll(['id', 'ownerId', 'code', 'address', 'roofClass', 'pitchLabel', 'lat', 'lon', 'storyFt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'code', 'address', 'roofClass', 'pitchLabel', 'lat', 'lon', 'storyFt', 'createdAt', 'updatedAt'])
+        && data.id is string
+        && data.id == parcelId
+        && data.id.size() >= 1
+        && data.id.size() <= 64
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.code is string
+        && data.code.size() >= 2
+        && data.code.size() <= 24
+        && data.code.matches('^[A-Z0-9\\-]+$')
+        && data.address is string
+        && data.address.size() >= 1
+        && data.address.size() <= 180
+        && data.roofClass is string
+        && data.roofClass.size() >= 1
+        && data.roofClass.size() <= 80
+        && data.pitchLabel is string
+        && data.pitchLabel.size() >= 1
+        && data.pitchLabel.size() <= 24
+        && data.lat is number
+        && data.lat >= -90
+        && data.lat <= 90
+        && data.lon is number
+        && data.lon >= -180
+        && data.lon <= 180
+        && data.storyFt is number
+        && data.storyFt >= 4
+        && data.storyFt <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSealedPacket(data, userId, packetId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'jobId', 'code', 'address', 'sealedAt', 'merkle',
+          'tier', 'squares', 'areaSqFt', 'pitch', 'material', 'label',
+          'atlasFiled', 'recordCount', 'photoCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'jobId', 'code', 'address', 'sealedAt', 'merkle',
+          'tier', 'squares', 'areaSqFt', 'pitch', 'material', 'label',
+          'atlasFiled', 'recordCount', 'photoCount', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id == packetId
+        && data.id.size() >= 1
+        && data.id.size() <= 64
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.jobId is string
+        && data.jobId.size() >= 1
+        && data.jobId.size() <= 64
+        && data.jobId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.code is string
+        && data.code.size() >= 2
+        && data.code.size() <= 24
+        && data.code.matches('^[A-Z0-9\\-]+$')
+        && data.address is string
+        && data.address.size() >= 1
+        && data.address.size() <= 180
+        && data.sealedAt is string
+        && data.sealedAt.size() >= 10
+        && data.sealedAt.size() <= 40
+        && data.merkle is string
+        && data.merkle.size() == 64
+        && data.merkle.matches('^[a-f0-9]{64}$')
+        && data.tier is string
+        && data.tier.size() >= 1
+        && data.tier.size() <= 64
+        && data.squares is number
+        && data.squares >= 0
+        && data.squares <= 5000
+        && data.areaSqFt is number
+        && data.areaSqFt >= 0
+        && data.areaSqFt <= 500000
+        && data.pitch is string
+        && data.pitch.size() >= 1
+        && data.pitch.size() <= 24
+        && data.material is string
+        && data.material.size() >= 1
+        && data.material.size() <= 80
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 120
+        && data.atlasFiled is bool
+        && data.recordCount is int
+        && data.recordCount >= 1
+        && data.recordCount <= 200
+        && data.photoCount is int
+        && data.photoCount >= 0
+        && data.photoCount <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPhotoManifest(data, userId, packetId, photoId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'packetId', 'sha256', 'capturedAt',
+          'source', 'filename', 'caption', 'lat', 'lon', 'pitchDeg', 'bearingDeg', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'packetId', 'sha256', 'capturedAt',
+          'source', 'filename', 'caption', 'lat', 'lon', 'pitchDeg', 'bearingDeg', 'createdAt'
+        ])
+        && data.id is string
+        && data.id == photoId
+        && data.id.size() >= 1
+        && data.id.size() <= 64
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.packetId is string
+        && data.packetId == packetId
+        && data.packetId.size() >= 1
+        && data.packetId.size() <= 64
+        && data.packetId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.sha256 is string
+        && data.sha256.size() == 64
+        && data.sha256.matches('^[a-f0-9]{64}$')
+        && data.capturedAt is string
+        && data.capturedAt.size() >= 10
+        && data.capturedAt.size() <= 40
+        && data.source in ['camera', 'plate', 'upload']
+        && data.filename is string
+        && data.filename.size() >= 1
+        && data.filename.size() <= 140
+        && data.caption is string
+        && data.caption.size() <= 240
+        && data.lat is number
+        && data.lat >= -90
+        && data.lat <= 90
+        && data.lon is number
+        && data.lon >= -180
+        && data.lon <= 180
+        && data.pitchDeg is number
+        && data.pitchDeg >= -90
+        && data.pitchDeg <= 90
+        && data.bearingDeg is number
+        && data.bearingDeg >= 0
+        && data.bearingDeg <= 360
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserSettingsProfile(data, userId, settingId) {
+      return settingId == 'profile'
+        && data.keys().hasAll([
+          'id', 'ownerId', 'inspectorName', 'inspectorTitle', 'licenseId',
+          'inspectorPhone', 'replyToEmail', 'companyName', 'companyAddress',
+          'companyPhone', 'companyEmail', 'companyWebsite', 'reportDisclaimer',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'inspectorName', 'inspectorTitle', 'licenseId',
+          'inspectorPhone', 'replyToEmail', 'companyName', 'companyAddress',
+          'companyPhone', 'companyEmail', 'companyWebsite', 'reportDisclaimer',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == 'profile'
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.inspectorName is string && data.inspectorName.size() <= 120
+        && data.inspectorTitle is string && data.inspectorTitle.size() <= 120
+        && data.licenseId is string && data.licenseId.size() <= 80
+        && data.inspectorPhone is string && data.inspectorPhone.size() <= 40
+        && data.replyToEmail is string && data.replyToEmail.size() <= 180
+        && data.companyName is string && data.companyName.size() <= 120
+        && data.companyAddress is string && data.companyAddress.size() <= 200
+        && data.companyPhone is string && data.companyPhone.size() <= 40
+        && data.companyEmail is string && data.companyEmail.size() <= 180
+        && data.companyWebsite is string && data.companyWebsite.size() <= 180
+        && data.reportDisclaimer is string && data.reportDisclaimer.size() <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAtlasFormTemplate(data, userId, templateId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'code', 'title', 'category', 'description',
+          'source', 'version', 'transferredToField', 'pairedDeviceTag',
+          'includeSurveyImages', 'fieldsJson', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'code', 'title', 'category', 'description',
+          'source', 'version', 'transferredToField', 'pairedDeviceTag',
+          'includeSurveyImages', 'fieldsJson', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id == templateId
+        && data.id.size() >= 1
+        && data.id.size() <= 64
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 40
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.description is string && data.description.size() <= 400
+        && data.source in ['auctum.atlas', 'fieldwright']
+        && data.version is int && data.version >= 1 && data.version <= 10000
+        && data.transferredToField is bool
+        && data.pairedDeviceTag is string && data.pairedDeviceTag.size() <= 80
+        && data.includeSurveyImages is bool
+        && data.fieldsJson is string && data.fieldsJson.size() >= 2 && data.fieldsJson.size() <= 20000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFormSubmission(data, userId, submissionId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'templateId', 'templateTitle', 'jobId', 'jobCode',
+          'submittedAt', 'inspectorName', 'companyName', 'valuesJson',
+          'photoCount', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'templateId', 'templateTitle', 'jobId', 'jobCode',
+          'submittedAt', 'inspectorName', 'companyName', 'valuesJson',
+          'photoCount', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id == submissionId
+        && data.id.size() >= 1
+        && data.id.size() <= 64
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.templateId is string && data.templateId.size() >= 1 && data.templateId.size() <= 64 && data.templateId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.templateTitle is string && data.templateTitle.size() >= 1 && data.templateTitle.size() <= 140
+        && data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 64 && data.jobId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.jobCode is string && data.jobCode.size() >= 1 && data.jobCode.size() <= 32
+        && data.submittedAt is string && data.submittedAt.size() >= 10 && data.submittedAt.size() <= 40
+        && data.inspectorName is string && data.inspectorName.size() <= 120
+        && data.companyName is string && data.companyName.size() <= 120
+        && data.valuesJson is string && data.valuesJson.size() >= 2 && data.valuesJson.size() <= 20000
+        && data.photoCount is int && data.photoCount >= 0 && data.photoCount <= 100
+        && data.status in ['draft', 'submitted']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 3. Collection Rules
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        && incoming().createdAt == existing().createdAt
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().role == existing().role
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+
+      match /settings/{settingId} {
+        allow get: if isValidId(userId) && isValidId(settingId) && isOwner(userId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if false;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(settingId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+          && isValidUserSettingsProfile(incoming(), userId, settingId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(settingId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidUserSettingsProfile(incoming(), userId, settingId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'inspectorName', 'inspectorTitle', 'licenseId', 'inspectorPhone',
+            'replyToEmail', 'companyName', 'companyAddress', 'companyPhone',
+            'companyEmail', 'companyWebsite', 'reportDisclaimer', 'updatedAt'
+          ])
+          && incoming().createdAt == existing().createdAt
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      match /formTemplates/{templateId} {
+        allow get: if isValidId(userId) && isValidId(templateId) && isOwner(userId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(templateId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+          && isValidAtlasFormTemplate(incoming(), userId, templateId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(templateId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidAtlasFormTemplate(incoming(), userId, templateId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'title', 'category', 'description', 'version',
+            'transferredToField', 'pairedDeviceTag', 'includeSurveyImages',
+            'fieldsJson', 'updatedAt'
+          ])
+          && incoming().createdAt == existing().createdAt
+          && incoming().ownerId == existing().ownerId
+          && incoming().source == existing().source
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(userId) && isValidId(templateId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /formSubmissions/{submissionId} {
+        allow get: if isValidId(userId) && isValidId(submissionId) && isOwner(userId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(submissionId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+          && isValidFormSubmission(incoming(), userId, submissionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(submissionId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidFormSubmission(incoming(), userId, submissionId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'submittedAt', 'inspectorName', 'companyName', 'valuesJson',
+            'photoCount', 'status', 'updatedAt'
+          ])
+          && incoming().createdAt == existing().createdAt
+          && incoming().ownerId == existing().ownerId
+          && incoming().templateId == existing().templateId
+          && incoming().jobId == existing().jobId
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(userId) && isValidId(submissionId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /parcels/{parcelId} {
+        allow get: if isValidId(userId) && isValidId(parcelId) && isOwner(userId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(parcelId)
+          && isOwner(userId)
+          && isValidFieldParcel(incoming(), userId, parcelId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(parcelId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && isValidFieldParcel(incoming(), userId, parcelId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['address', 'pitchLabel', 'updatedAt'])
+          && incoming().createdAt == existing().createdAt
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time;
+        allow delete: if isVerified() && isValidId(userId) && isValidId(parcelId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /packets/{packetId} {
+        allow get: if isValidId(userId) && isValidId(packetId) && isOwner(userId) && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(packetId)
+          && isOwner(userId)
+          && isValidSealedPacket(incoming(), userId, packetId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(packetId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && existing().atlasFiled == false
+          && isValidSealedPacket(incoming(), userId, packetId)
+          && (
+            (incoming().atlasFiled == true && incoming().diff(existing()).affectedKeys().hasOnly(['atlasFiled', 'updatedAt'])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['photoCount', 'updatedAt']) && incoming().photoCount >= existing().photoCount)
+          )
+          && incoming().createdAt == existing().createdAt
+          && incoming().ownerId == existing().ownerId
+          && incoming().merkle == existing().merkle
+          && incoming().updatedAt == request.time;
+        allow delete: if false;
+
+        match /photos/{photoId} {
+          allow get: if isValidId(userId)
+            && isValidId(packetId)
+            && isValidId(photoId)
+            && isOwner(userId)
+            && (resource == null || existing().ownerId == request.auth.uid);
+          allow list: if isValidId(userId)
+            && isValidId(packetId)
+            && isOwner(userId)
+            && resource.data.ownerId == request.auth.uid;
+          allow create: if isVerified()
+            && isValidId(userId)
+            && isValidId(packetId)
+            && isValidId(photoId)
+            && isOwner(userId)
+            && isValidPhotoManifest(incoming(), userId, packetId, photoId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/packets/$(packetId))
+            && get(/databases/$(database)/documents/users/$(userId)/packets/$(packetId)).data.ownerId == request.auth.uid;
+          allow update: if false;
+          allow delete: if false;
+        }
+      }
+    }
+  }
+}

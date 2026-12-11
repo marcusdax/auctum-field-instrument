@@ -1,0 +1,44 @@
+# AUCTUM Field Instrument
+
+Offline-first web and Android instrument for the coffee field: farmers and collectors map plots, auditors run origin audits, warehouses grade intake, and importers seal containers. Every act is written to a hash-chained evidence record that the AUCTUM Importer's Desk can prove without exposing.
+
+Repurposed from [`fieldwright-spatial-instrument`](https://github.com/marcusdax/fieldwright-spatial-instrument), a roof-survey instrument whose consent-to-seal evidence chain, offline edge AI, GPS walk capture and Android build carry over almost unchanged.
+
+> **Status: v0.1 concept build.** The roof-survey UI still runs as inherited. The AUCTUM domain core in `src/auctum/` (EUDR plot checks, container seal, floor and pass-through checks) is implemented and tested. The new field modes are designed in `docs/` and scheduled in `docs/PLAN.md`.
+
+## Who it is for
+
+| Person | Mode | What they leave with |
+| --- | --- | --- |
+| Farmer, with a collector | Plot Walk, Harvest Log | A consented, EUDR-ready plot and a harvest record they own |
+| Collector | Plot Walk, Intake | Mapped plots for the importer, paid as mapping work; intake receipts |
+| Auditor | Origin Audit | A sealed audit packet with photos, findings and a PDF report |
+| Warehouse or QC lead | Intake QC | Graded lots, retained samples, exceptions with remedies |
+| Importer | Container Stuffing, Desk Brief | A sealed container with a Merkle-root QR, synced to the desk |
+
+## What works today
+
+- `src/auctum/eudrPlot.ts`: point-versus-polygon rule (polygons for plots of more than 4 ha), geodesic area, self-intersection, rounded-coordinate warning, overlap with registered plots, six-decimal GeoJSON export.
+- `src/auctum/containerSeal.ts`: mass balance in integer grams with the working shown line by line; blocks the seal outside tolerance and says why.
+- `src/auctum/passThrough.ts`: $3.00/lb floor on verified 80+ lots and the 80% farmer pass-through, in exact cents, rounding in the farmer's favour.
+- `src/field/chain.ts`: the inherited SHA-256 consent-to-seal chain, extended with AUCTUM record kinds.
+
+## Run it
+
+```bash
+npm ci
+npm test          # 16 tests: AUCTUM core + inherited heat-safety model
+npm run typecheck
+npm run dev       # Express + Vite dev server
+```
+
+Set `GEMINI_API_KEY` and `VITE_GOOGLE_MAPS_API_KEY` from `.env.example`. `firebase-applet-config.json` holds placeholders: create a new Firebase project for AUCTUM Field rather than reusing Fieldwright's (see `docs/adr/0002-separate-firebase-project.md`).
+
+## Documents
+
+- `docs/CONCEPT.md`: the repurposing, mode by mode, and what each Fieldwright part becomes
+- `docs/ARCHITECTURE.md`: data model, evidence chain, sync, privacy, sizing
+- `docs/VISION_PIPELINE.md`: Roboflow models for green-bean defects, leaf disease and labels
+- `docs/IMPORTER_DESK_GEMINI.md`: Google Cloud Gemini workbench features for the Importer's Desk
+- `docs/PLAN.md`: build plan in vertical slices
+- `docs/adr/`: decision records
