@@ -1,0 +1,130 @@
+name: CI and Android release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# One release job at a time, so two quick pushes can't race on the same release.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Type check, tests, Firestore rules, web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      # The Firestore emulator needs a recent Java.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:rules
+      - run: npm run build
+
+  android:
+    name: Build APK and publish release
+    needs: verify
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      # Capacitor 6 builds with JDK 17.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build web bundle
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
+      - name: Generate Android project, permissions and no-backup
+        run: |
+          npx cap add android
+          node -e '
+            const fs = require("fs");
+            const f = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(f, "utf8");
+            for (const p of [
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.CAMERA",
+            ]) {
+              if (!xml.includes(p)) xml = xml.replace("<application", `    <uses-permission android:name="${p}" />\n    <application`);
+            }
+            // The vault key lives in the Android Keystore and is never backed up,
+            // so a cloud backup of app data would be unreadable and only add exposure.
+            xml = xml.replace(/android:allowBackup="true"/, "android:allowBackup=\"false\"");
+            if (!xml.includes("android:allowBackup")) xml = xml.replace("<application", "<application android:allowBackup=\"false\"");
+            fs.writeFileSync(f, xml);
+            if (!/allowBackup="false"/.test(xml)) { console.error("allowBackup not disabled"); process.exit(1); }
+          '
+          npx cap sync android
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare APK
+        id: apk
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          mkdir -p release-artifacts
+          APK="release-artifacts/auctum-field-${VERSION}-debug.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          sha256sum "$APK" | tee "$APK.sha256"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "path=$APK" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: auctum-field-apk
+          path: release-artifacts/
+
+      # One release per version in package.json. A new version makes a new
+      # release; later pushes on the same version replace its APK.
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.apk.outputs.version }}"
+          TAG="v${VERSION}-android"
+          APK="${{ steps.apk.outputs.path }}"
+          NOTES="Debug build for pilot testing, not for production. Built from ${GITHUB_SHA::7} on $(date -u +%Y-%m-%d). Check the download against the .sha256 file."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$APK" "$APK.sha256" --prerelease --target "$GITHUB_SHA" \
+              --title "AUCTUM Field ${VERSION} (Android, debug build)" --notes "$NOTES"
+          fi

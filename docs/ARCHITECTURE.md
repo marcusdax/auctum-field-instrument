@@ -56,7 +56,7 @@ Next step: sign each seal with the MASTERNEX hybrid Ed25519 + ML-DSA-87 key so t
 
 Firestore's nearest region (Singapore) is not inside Vietnam. Whether the origin store can be Firestore or must be an in-country host (the Viettel proposal) is an open question for counsel; the code keeps it behind one interface so either works.
 
-On the device: web storage is not encrypted at rest, so the Android build moves the local store to an encrypted SQLite plugin (slice 3).
+On the device: saved data is encrypted with AES-256-GCM; on Android the key is held by the Keystore (ADR 0004, `docs/SECURITY.md`).
 
 Gemini and other model calls go through the server, which removes personal data before egress (Sovereign Shield pattern). Farmer names, phones and coordinates are never sent to a model.
 

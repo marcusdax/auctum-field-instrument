@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # Major versions (React, Vite, TypeScript, Capacitor...) change APIs and
+      # need a planned upgrade, not a weekly PR. Minor, patch and security
+      # updates still come through.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      capacitor:
+        patterns: ["@capacitor/*"]
