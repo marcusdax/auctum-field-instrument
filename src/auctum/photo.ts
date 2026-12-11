@@ -9,7 +9,7 @@ export type StoredPhoto = { sha256: string; width: number; height: number; bytes
 
 const MAX_EDGE = 1600;
 
-export async function prepareTrayPhoto(file: File): Promise<{ photo: StoredPhoto; previewUrl: string }> {
+export async function preparePhoto(file: File): Promise<{ photo: StoredPhoto; previewUrl: string }> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
   const width = Math.round(bitmap.width * scale);
@@ -38,3 +38,6 @@ export async function loadPhoto(sha256: string): Promise<Blob | null> {
   if ((await digestBytesHex(bytes)) !== sha256) return null;
   return new Blob([bytes], { type: r.value.mime });
 }
+
+/** Kept for Intake QC call sites. */
+export const prepareTrayPhoto = preparePhoto;

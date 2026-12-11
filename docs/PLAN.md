@@ -9,7 +9,7 @@ Vertical slices: each one ends with something a person can use in the field.
 | 2. Strip the roof (done, v0.3) | Roof code moved to `legacy/` (outside the build); lean server; AUCTUM name, metadata and icon; APK workflow renamed | `server.ts`, `legacy/`, `public/`, `.github/workflows/build-apk.yml` | No roof wording left in the app |
 | 3. Device security (done, v0.4) | Encrypted device storage; tenant Firestore rules with emulator tests; CI gate and automatic releases | `src/auctum/vault.ts`, `firestore.rules`, `tests/rules/`, `.github/workflows/ci.yml` | Rules tests cover the attack cases for the new paths |
 | 4. Intake QC (built, v0.5; model and field trial pending) | Weight and moisture checks, tray photo, defect counting, grade, exceptions, seal | `src/auctum/intakeQc.ts`, `photo.ts`, `intakeStore.ts`, `src/components/auctum/IntakeQcScreen.tsx` | A QC lead grades 20 trays; counts match a Q-grader within agreed tolerance |
-| 5. Origin Audit | Checklist packs, findings, PDF report | `AtlasFormStudio.tsx`, `AtlasPdfReport.tsx` | An auditor completes a Karmic Circle pilot audit end to end |
+| 5. Origin Audit (built, v0.6; pilot audit pending) | Checklist packs, findings, payment checks, PDF report | `src/auctum/originAudit.ts`, `auditReport.ts`, `src/components/auctum/OriginAuditScreen.tsx` | An auditor completes a Karmic Circle pilot audit end to end |
 | 6. Payment Attest and Container Stuffing | Floor and share checks, mass balance, seal, Merkle QR | `src/auctum/passThrough.ts`, `containerSeal.ts` | One pilot container sealed with a QR the desk verifies |
 | 7. Desk sync | Outbox, ingest verification, events to the desk; Canopy Watch and Ship/Hold gate | server, Pub/Sub | The desk shows a sealed container with its plot proofs |
 
@@ -73,3 +73,22 @@ Before the field trial:
 3. **Weight tolerance** (0.5% assumed, same as the container seal).
 4. Grade 20 trays alongside a Q-grader and compare counts (plan "done when").
 5. Intake records sync with plots in step 7; Firestore rules for intakes come with it.
+
+## Slice 5 notes: Origin Audit
+
+Built:
+- **Visit:** auditor and farmer register codes, plots (typed or picked from the phone), checklists to use, and the farmer's consent to the visit, private worker interviews and photos (no faces or personal documents).
+- **Three checklists, versioned** (`2026-12-a`), 15 items. Each item has a question, how to check it, a severity and the required action:
+  - *EUDR: deforestation-free and legal*: boundary matches the sealed map; no clearing after 31 Dec 2020 (photo required on "no"); land-use right; no child or forced labour; workers paid and safe; chemicals stored; no land dispute; sales recorded.
+  - *Fair payment*: farmer understands the floor and share; farmer's receipts match the collector's report; plus payment checks that run the floor and 80% pass-through calculation on real receipts.
+  - *Post-harvest*: ripe picking; drying off bare soil (photo on "no"); covered drying; fermentation log (N/A allowed); dry storage (photo on "no").
+- **Rules:** every item answered; "no" and "N/A" need a note; N/A only where allowed; photos where required. A "no" becomes a finding with its action and deadline. Any critical finding (including a short floor or share payment) makes the outcome **Fail: stop purchases**; any other finding, **Pass with actions**.
+- **Seal:** CONSENT → PHOTO… → AUDIT_FINDING… → ATTEST (outcome and a fingerprint of all answers) → SEAL. Notes are fingerprinted, not copied, into the chain.
+- **PDF report (A4), made on the phone offline:** outcome, findings with actions, deadlines and photos, payment working, every answer, and the seal fingerprints. Vietnamese notes print correctly (bundled DejaVu Sans, cut to Latin and Vietnamese characters).
+- **Size:** the PDF engine loads only when a report is made; unused parts of it are kept out of the offline download.
+
+To decide before the pilot audit:
+1. **Correction deadlines** (proposed): critical stops purchases until resolved; major 30 days; minor 90 days.
+2. **Checklist wording**: review the 15 items with the importer's responsible-sourcing lead and counsel; translate the questions into Vietnamese for auditors who prefer it.
+3. **Land-use evidence**: which documents count (land-use certificate, commune confirmation) for Vietnam.
+4. Run the Karmic Circle pilot audit end to end (plan "done when").
