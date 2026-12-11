@@ -79,12 +79,51 @@ class LocalStorageBlobs implements BlobStore {
   }
 }
 
+/** Photos are too large for localStorage; they go to IndexedDB, still encrypted by the vault. */
+class IndexedDbBlobs implements BlobStore {
+  private dbp: Promise<IDBDatabase> | null = null;
+  private db() {
+    this.dbp ??= new Promise((resolve, reject) => {
+      const req = indexedDB.open("auctum-blobs", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("blobs");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return this.dbp;
+  }
+  private async run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+    const db = await this.db();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("blobs", mode);
+      const r = f(tx.objectStore("blobs"));
+      tx.oncomplete = () => resolve(r.result);
+      tx.onerror = () => reject(tx.error ?? new Error("Storage write failed"));
+    });
+  }
+  async get(name: string) {
+    return ((await this.run("readonly", (s) => s.get(name))) as string | undefined) ?? null;
+  }
+  async set(name: string, value: string) {
+    await this.run("readwrite", (s) => s.put(value, name));
+  }
+  async remove(name: string) {
+    await this.run("readwrite", (s) => s.delete(name));
+  }
+}
+
+let keys: KeyProvider | null = null;
+const deviceKeys = () => (keys ??= Capacitor.isNativePlatform() ? new AndroidKeystoreKeys() : new BrowserIndexedDbKeys());
+
 let vault: Vault | null = null;
+let photos: Vault | null = null;
 
 export function deviceVault(): Vault {
-  vault ??= new Vault(
-    Capacitor.isNativePlatform() ? new AndroidKeystoreKeys() : new BrowserIndexedDbKeys(),
-    new LocalStorageBlobs(),
-  );
+  vault ??= new Vault(deviceKeys(), new LocalStorageBlobs());
   return vault;
+}
+
+/** Same device key, separate store for large binaries. */
+export function photoVault(): Vault {
+  photos ??= new Vault(deviceKeys(), new IndexedDbBlobs(), "auctum-photo:");
+  return photos;
 }

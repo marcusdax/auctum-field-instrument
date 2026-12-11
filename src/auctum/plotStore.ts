@@ -49,6 +49,7 @@ export const usePlotWalk = create<PlotWalkState>((set, get) => {
     saveError: null,
     storage: "",
     hydrate: async () => {
+      if (get().status === "ready") return;
       const v = deviceVault();
       const out = await loadPlotState(
         v,

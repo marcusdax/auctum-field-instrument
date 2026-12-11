@@ -11,7 +11,7 @@ Three camera jobs, each with a model chosen by the simplest prediction type that
 
 ## Getting to a trained defect model
 
-1. Capture 500–1,000 trays with `PhoneCameraRig` (fixed height, colour card, black background).
+1. Capture 500–1,000 trays. Intake QC (v0.5) already does this: each sealed tray keeps a 1600 px photo plus the QC lead's counts per defect type, so the counts are tray-level labels before any boxes are drawn.
 2. Upload to a Roboflow object-detection project.
 3. Auto Label with the catalogue default (GPT-6.2 Sol boxes on paid workspaces, GPT-6.1 Terra on free), after previewing one representative tray.
 4. A Q-grader reviews every label. SCA defect counts decide grades, so human review is not optional.
