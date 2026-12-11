@@ -25,7 +25,7 @@ Tests: `npm run test:rules` starts the Firestore emulator and runs 21 cases (3 a
 
 ## In CI
 
-Every push and pull request: type check, unit tests, rules tests, web build. Android builds and releases run only after those pass. Dependabot keeps actions and packages current; Capacitor major versions are upgraded by hand.
+Every push and pull request: type check, unit tests, rules tests, web build. Android builds and releases run only after those pass. Dependabot proposes action updates and minor, patch and security updates to packages weekly; major package versions are upgraded by hand.
 
 ## Known gaps
 

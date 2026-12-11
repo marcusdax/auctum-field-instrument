@@ -14,11 +14,10 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
-      # Capacitor packages must move together, and a major version needs a
-      # newer Node/JDK and an Android project check. Upgrade by hand.
-      - dependency-name: "@capacitor/*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@aparajita/capacitor-secure-storage"
+      # Major versions (React, Vite, TypeScript, Capacitor...) change APIs and
+      # need a planned upgrade, not a weekly PR. Minor, patch and security
+      # updates still come through.
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:
       capacitor:

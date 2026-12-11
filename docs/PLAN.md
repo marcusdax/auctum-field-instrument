@@ -49,7 +49,7 @@ Before the field trial:
 - **Firestore rules** for tenants, roles, append-only plots and corrections replace the roof rules. 21 emulator tests (`npm run test:rules`).
 - **CI** (`.github/workflows/ci.yml`): every push and pull request runs the type check, unit tests, rules tests and web build. Android only builds after those pass.
 - **Releases are automatic.** Each version in `package.json` gets one GitHub pre-release, `v<version>-android`, with the APK and its SHA-256. Pushes on the same version replace the APK; bumping the version starts a new release.
-- **Actions** updated to checkout v7, setup-node v7 (Node 24), setup-java v6, upload-artifact v7. Dependabot now proposes updates weekly; Capacitor major versions are excluded and upgraded by hand.
+- **Actions** updated to checkout v7, setup-node v7 (Node 24), setup-java v6, upload-artifact v7. Dependabot proposes action updates and minor, patch and security package updates weekly; major package versions (React, Vite, TypeScript, Capacitor) are planned upgrades, done by hand.
 
 Before deploying the rules to the new Firebase project:
 1. Turn on Firebase Authentication with email verification.
