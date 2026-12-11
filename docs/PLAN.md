@@ -10,7 +10,7 @@ Vertical slices: each one ends with something a person can use in the field.
 | 3. Device security (done, v0.4) | Encrypted device storage; tenant Firestore rules with emulator tests; CI gate and automatic releases | `src/auctum/vault.ts`, `firestore.rules`, `tests/rules/`, `.github/workflows/ci.yml` | Rules tests cover the attack cases for the new paths |
 | 4. Intake QC (built, v0.5; model and field trial pending) | Weight and moisture checks, tray photo, defect counting, grade, exceptions, seal | `src/auctum/intakeQc.ts`, `photo.ts`, `intakeStore.ts`, `src/components/auctum/IntakeQcScreen.tsx` | A QC lead grades 20 trays; counts match a Q-grader within agreed tolerance |
 | 5. Origin Audit (built, v0.6; pilot audit pending) | Checklist packs, findings, payment checks, PDF report | `src/auctum/originAudit.ts`, `auditReport.ts`, `src/components/auctum/OriginAuditScreen.tsx` | An auditor completes a Karmic Circle pilot audit end to end |
-| 6. Payment Attest and Container Stuffing | Floor and share checks, mass balance, seal, Merkle QR | `src/auctum/passThrough.ts`, `containerSeal.ts` | One pilot container sealed with a QR the desk verifies |
+| 6. Payment Attest and Container Stuffing (built, v0.7; pilot container pending) | Floor and share checks per farmer, lot gates, mass balance, seal, QR label, verifier | `src/auctum/paymentAttest.ts`, `containerStuff.ts`, `src/components/auctum/PaymentAttestScreen.tsx`, `ContainerScreen.tsx` | One pilot container sealed with a QR the desk verifies |
 | 7. Desk sync | Outbox, ingest verification, events to the desk; Canopy Watch and Ship/Hold gate | server, Pub/Sub | The desk shows a sealed container with its plot proofs |
 
 ## Decisions needed from you
@@ -92,3 +92,17 @@ To decide before the pilot audit:
 2. **Checklist wording**: review the 15 items with the importer's responsible-sourcing lead and counsel; translate the questions into Vietnamese for auditors who prefer it.
 3. **Land-use evidence**: which documents count (land-use certificate, commune confirmation) for Vietnam.
 4. Run the Karmic Circle pilot audit end to end (plan "done when").
+
+## Slice 6 notes: Payment Attest and Container Stuffing
+
+Built:
+- **Payment Attest:** one line per farmer in a lot: weight delivered, amount paid, share to farmer and to collector, payment reference. Each line runs the floor ($3.00/lb on verified lots of 80+, rounded up to the cent in the farmer's favour) and the 80% share check, with the working shown. Farmers' weights are checked against the lot's intake weight. Payment references that look like bank account numbers are refused.
+- **Shortfalls are sealed, not hidden.** An attestation with a shortfall can be sealed and says exactly what to pay. It is fixed by paying and sealing a new attestation for the lot; the newest one counts.
+- **Container Stuffing:** container number with its ISO 6346 check digit, bolt-seal number, EU shipment yes/no, lots added from sealed intakes. Each lot shows three gates: graded, plots linked (required for the EU), farmers paid fairly. The scale must match the lots within tolerance (working shown). Loading more of a lot than was received is refused.
+- **Seal and QR:** CONTAINER_STUFF and SEAL records. The container's seal fingerprint covers its own record and every lot's intake and payment seals. The QR label (SVG, prints at 100 × 132 mm) carries container number, bolt seal, lot count, time and that fingerprint. It decodes with an independent QR reader.
+- **Check a container:** scan the label (where the phone supports it) or paste its code, load the evidence file, and the app re-computes every fingerprint and checks they match the label. This is the desk-side check the plan asks for; the Importer's Desk will run the same function.
+
+To decide before the pilot container:
+1. **Scale tolerance** for containers (0.5% proposed).
+2. **Who holds the evidence file** in transit (desk sync in step 7 removes the manual file step).
+3. Seal the Karmic Circle pilot container and verify its label at the desk (plan "done when").

@@ -4,7 +4,7 @@ Offline-first web and Android instrument for the coffee field: farmers and colle
 
 Repurposed from [`fieldwright-spatial-instrument`](https://github.com/marcusdax/fieldwright-spatial-instrument), a roof-survey instrument whose consent-to-seal evidence chain, offline edge AI, GPS walk capture and Android build carry over almost unchanged.
 
-> **Status: v0.6.** Three field modes are built: Plot Walk, Intake QC and Origin Audit. Saved plots are encrypted on the phone, and Firestore rules for importer tenants are written and tested. The inherited roof-survey code is kept for parts in `legacy/`, outside the build. The AUCTUM domain core in `src/auctum/` (EUDR plot checks, container seal, floor and pass-through checks) is implemented and tested. The new field modes are designed in `docs/` and scheduled in `docs/PLAN.md`.
+> **Status: v0.7.** Five field modes are built: Plot Walk, Intake QC, Origin Audit, Payment Attest and Container Stuffing. Saved plots are encrypted on the phone, and Firestore rules for importer tenants are written and tested. The inherited roof-survey code is kept for parts in `legacy/`, outside the build. The AUCTUM domain core in `src/auctum/` (EUDR plot checks, container seal, floor and pass-through checks) is implemented and tested. The new field modes are designed in `docs/` and scheduled in `docs/PLAN.md`.
 
 ## Who it is for
 
@@ -24,6 +24,7 @@ Repurposed from [`fieldwright-spatial-instrument`](https://github.com/marcusdax/
 - `src/auctum/plotWalk.ts` + `src/components/auctum/PlotWalkScreen.tsx`: Plot Walk, from consent to sealed, verifiable plot (see `docs/PLAN.md`, slice 1).
 - `src/auctum/intakeQc.ts` + `src/components/auctum/IntakeQcScreen.tsx`: Intake QC, from weighing to a sealed, graded lot with its tray photo (see `docs/PLAN.md`, slice 4).
 - `src/auctum/originAudit.ts` + `auditReport.ts` + `src/components/auctum/OriginAuditScreen.tsx`: Origin Audit checklists, findings, payment checks and the PDF report (see `docs/PLAN.md`, slice 5).
+- `src/auctum/paymentAttest.ts` + `containerStuff.ts` + their screens: payments per farmer, container gates, mass balance, QR label and verifier (see `docs/PLAN.md`, slice 6).
 - `src/field/chain.ts`: the inherited SHA-256 consent-to-seal chain, extended with AUCTUM record kinds.
 
 ## Download
@@ -34,7 +35,7 @@ The Android app (debug build for pilots) is on the Releases page; each push to `
 
 ```bash
 npm ci
-npm test          # 47 tests: AUCTUM checks, Plot Walk, Intake QC, Origin Audit and its PDF, encrypted storage
+npm test          # 54 tests: AUCTUM checks, all five field modes, the audit PDF, encrypted storage
 npm run test:rules # 21 Firestore rules tests (starts the emulator; needs Java 21+)
 npm run typecheck
 npm run dev       # dev server on http://localhost:3000
