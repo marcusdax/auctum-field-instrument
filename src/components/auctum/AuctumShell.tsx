@@ -1,15 +1,36 @@
+import { useState } from "react";
+import { IntakeQcScreen } from "@/components/auctum/IntakeQcScreen";
 import { PlotWalkScreen } from "@/components/auctum/PlotWalkScreen";
 
+const MODES = [
+  { id: "plot", label: "Plot Walk" },
+  { id: "intake", label: "Intake QC" },
+] as const;
+type Mode = (typeof MODES)[number]["id"];
+
 export function AuctumShell() {
+  const [mode, setMode] = useState<Mode>(() => (window.location.hash === "#intake" ? "intake" : "plot"));
+  const choose = (m: Mode) => {
+    setMode(m);
+    window.history.replaceState(null, "", `#${m}`);
+  };
   return (
     <div className="min-h-screen bg-paper text-ink">
       <nav className="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-paper px-4 py-2">
         <span className="wordmark mr-auto text-xl">AUCTUM Field</span>
-        <span className="min-h-11 content-center border border-ink bg-ink px-3 text-sm text-paper" aria-current="page">
-          Plot Walk
-        </span>
+        {MODES.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            onClick={() => choose(m.id)}
+            aria-current={mode === m.id ? "page" : undefined}
+            className={`min-h-11 border px-3 text-sm ${mode === m.id ? "border-ink bg-ink text-paper" : "border-line-strong bg-paper"}`}
+          >
+            {m.label}
+          </button>
+        ))}
       </nav>
-      <PlotWalkScreen />
+      {mode === "plot" ? <PlotWalkScreen /> : <IntakeQcScreen />}
     </div>
   );
 }

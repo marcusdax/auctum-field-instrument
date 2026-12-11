@@ -8,7 +8,7 @@ Vertical slices: each one ends with something a person can use in the field.
 | 1. Plot Walk (built; field trial pending) | Consent, boundary walk, checks on screen, sealed plot packet, GeoJSON export | `src/auctum/plotWalk.ts`, `plotStore.ts`, `consentScript.ts`, `src/components/auctum/PlotWalkScreen.tsx` | A collector maps a real plot in Đắk Lắk offline and the packet verifies |
 | 2. Strip the roof (done, v0.3) | Roof code moved to `legacy/` (outside the build); lean server; AUCTUM name, metadata and icon; APK workflow renamed | `server.ts`, `legacy/`, `public/`, `.github/workflows/build-apk.yml` | No roof wording left in the app |
 | 3. Device security (done, v0.4) | Encrypted device storage; tenant Firestore rules with emulator tests; CI gate and automatic releases | `src/auctum/vault.ts`, `firestore.rules`, `tests/rules/`, `.github/workflows/ci.yml` | Rules tests cover the attack cases for the new paths |
-| 4. Intake QC | Tray camera, moisture and weight entry, defect model (bootstrap), exceptions | `PhoneCameraRig.tsx`, `edgeAi.ts` | A QC lead grades 20 trays; counts match a Q-grader within agreed tolerance |
+| 4. Intake QC (built, v0.5; model and field trial pending) | Weight and moisture checks, tray photo, defect counting, grade, exceptions, seal | `src/auctum/intakeQc.ts`, `photo.ts`, `intakeStore.ts`, `src/components/auctum/IntakeQcScreen.tsx` | A QC lead grades 20 trays; counts match a Q-grader within agreed tolerance |
 | 5. Origin Audit | Checklist packs, findings, PDF report | `AtlasFormStudio.tsx`, `AtlasPdfReport.tsx` | An auditor completes a Karmic Circle pilot audit end to end |
 | 6. Payment Attest and Container Stuffing | Floor and share checks, mass balance, seal, Merkle QR | `src/auctum/passThrough.ts`, `containerSeal.ts` | One pilot container sealed with a QR the desk verifies |
 | 7. Desk sync | Outbox, ingest verification, events to the desk; Canopy Watch and Ship/Hold gate | server, Pub/Sub | The desk shows a sealed container with its plot proofs |
@@ -55,3 +55,21 @@ Before deploying the rules to the new Firebase project:
 1. Turn on Firebase Authentication with email verification.
 2. Create the tenant and member documents with the Admin SDK or console (clients cannot).
 3. `npx firebase deploy --only firestore:rules --project <your-project>`.
+
+## Slice 4 notes: Intake QC
+
+Built:
+- **Lot:** lot, collector and QC register codes (names refused); plot IDs typed or picked from plots sealed on the phone. A lot with no plot link can be graded but is marked not EU-traceable.
+- **Weight:** bags × empty-bag weight = tare; gross − tare = net, compared with the collector's stated net (flag above 0.5%). Payment uses the weighed net; both figures are kept. Integer grams throughout, working shown.
+- **Moisture:** held outside 10.5–12.5% with a remedy (dry further, or re-test the meter). 10.5–11.0% is accepted **with a flag** until the moisture-spec decision is made, so neither option is assumed.
+- **Tray:** 340–360 g or no grade; photo required (shrunk to 1600 px, SHA-256 fingerprinted, stored encrypted in the phone's database); retained-sample label required.
+- **Grading:** tap counters per defect, SCA heritage table (2004 Defect Handbook): Specialty = 0 category 1 and ≤5 full defects in 350 g; Premium ≤8 full. Each defect type rounds down to whole full defects.
+- **Seal:** PHOTO → INTAKE_QC → SEAL records; Verify re-checks the records and that the stored photo still matches its fingerprint. Evidence and photo export.
+- **Defect model:** not installed. The screen says so; counts by hand are the grade of record. Every sealed tray (photo + counts) is the training set for the model (docs/VISION_PIPELINE.md).
+
+Before the field trial:
+1. **Robusta table.** The pilot is Robusta. Have a Q Robusta grader confirm whether the CQI Fine Robusta defect equivalents differ from the SCA table; if they do, add a second table (it is one constant, `GRADING_TABLE`).
+2. **Moisture spec** decision (removes the flag band).
+3. **Weight tolerance** (0.5% assumed, same as the container seal).
+4. Grade 20 trays alongside a Q-grader and compare counts (plan "done when").
+5. Intake records sync with plots in step 7; Firestore rules for intakes come with it.
