@@ -20,6 +20,8 @@ type State = Saved & {
   hydrate: () => Promise<void>;
   setDraft: (d: AuditDraft) => void;
   addSealed: (s: SealedAudit) => Promise<boolean>;
+  mergeAudits: (items: SealedAudit[]) => Promise<boolean>;
+  removeAuditsById: (ids: string[]) => Promise<boolean>;
   discard: () => void;
   dismissNotice: () => void;
 };
@@ -60,6 +62,20 @@ export const useAudit = create<State>((set, get) => {
       const draft = { ...newAudit(nextAuditId()), auditorRef: get().draft.auditorRef };
       const ok = await persist({ draft, sealed });
       if (ok) set({ sealed, draft, notice: `Sealed and saved ${s.auditId}: ${s.outcome}.` });
+      return ok;
+    },
+    mergeAudits: async (items) => {
+      const ids = new Set(items.map((x) => x.auditId));
+      const sealed = [...items, ...get().sealed.filter((a) => !ids.has(a.auditId))];
+      const ok = await persist({ draft: get().draft, sealed });
+      if (ok) set({ sealed });
+      return ok;
+    },
+    removeAuditsById: async (ids) => {
+      const idSet = new Set(ids);
+      const sealed = get().sealed.filter((a) => !idSet.has(a.auditId));
+      const ok = await persist({ draft: get().draft, sealed });
+      if (ok) set({ sealed });
       return ok;
     },
     discard: () => {

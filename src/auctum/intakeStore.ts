@@ -45,6 +45,8 @@ type State = Saved & {
   hydrate: () => Promise<void>;
   setForm: (f: IntakeForm) => void;
   addSealed: (s: SealedIntake) => Promise<boolean>;
+  mergeIntakes: (items: SealedIntake[]) => Promise<boolean>;
+  removeIntakesById: (ids: string[]) => Promise<boolean>;
   dismissNotice: () => void;
 };
 
@@ -84,6 +86,20 @@ export const useIntake = create<State>((set, get) => {
       const form = emptyForm(get().form.qcRef);
       const ok = await persist({ form, sealed });
       if (ok) set({ sealed, form, notice: `Sealed and saved ${s.lotId}: ${s.grade}.` });
+      return ok;
+    },
+    mergeIntakes: async (items) => {
+      const ids = new Set(items.map((x) => x.lotId));
+      const sealed = [...items, ...get().sealed.filter((i) => !ids.has(i.lotId))];
+      const ok = await persist({ form: get().form, sealed });
+      if (ok) set({ sealed });
+      return ok;
+    },
+    removeIntakesById: async (ids) => {
+      const idSet = new Set(ids);
+      const sealed = get().sealed.filter((i) => !idSet.has(i.lotId));
+      const ok = await persist({ form: get().form, sealed });
+      if (ok) set({ sealed });
       return ok;
     },
     dismissNotice: () => set({ notice: null }),

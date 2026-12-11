@@ -6,6 +6,7 @@
 import { create } from "zustand";
 import { deviceVault } from "./deviceVault";
 import { loadPlotState, SLOT, type PlotState } from "./plotPersistence";
+import { useSyncStatus } from "./syncStatus";
 import { newDraft, type PlotDraft, type SealedPlot } from "./plotWalk";
 
 export function nextPlotId(): string {
@@ -25,6 +26,8 @@ type PlotWalkState = PlotState & {
   hydrate: () => Promise<void>;
   setDraft: (d: PlotDraft) => void;
   addSealed: (s: SealedPlot) => Promise<boolean>;
+  mergePlots: (items: SealedPlot[]) => Promise<boolean>;
+  removePlotsById: (ids: string[]) => Promise<boolean>;
   resetDraft: () => void;
   dismissNotice: () => void;
 };
@@ -71,7 +74,31 @@ export const usePlotWalk = create<PlotWalkState>((set, get) => {
       const sealed = [s, ...get().sealed];
       const draft = newDraft(nextPlotId());
       const ok = await persist({ draft, sealed });
-      if (ok) set({ sealed, draft, notice: `Sealed and saved ${s.plotId}. Ready for the next plot.` });
+      if (ok) {
+        set({ sealed, draft, notice: `Sealed and saved ${s.plotId}. Ready for the next plot.` });
+        if (!s.demo) {
+          const sync = useSyncStatus.getState();
+          sync.enqueuePlotId(s.plotId, s.demo);
+          if (sync.online && sync.authUser?.emailVerified) {
+            void sync.flushPlotsToFirestore(sealed, { onlyQueued: true }).catch(() => {});
+          }
+        }
+      }
+      return ok;
+    },
+    mergePlots: async (items) => {
+      const ids = new Set(items.map((x) => x.plotId));
+      const kept = get().sealed.filter((s) => !ids.has(s.plotId));
+      const sealed = [...items, ...kept];
+      const ok = await persist({ draft: get().draft, sealed });
+      if (ok) set({ sealed });
+      return ok;
+    },
+    removePlotsById: async (ids) => {
+      const idSet = new Set(ids);
+      const sealed = get().sealed.filter((s) => !idSet.has(s.plotId));
+      const ok = await persist({ draft: get().draft, sealed });
+      if (ok) set({ sealed });
       return ok;
     },
     resetDraft: () => {

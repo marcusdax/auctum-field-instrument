@@ -191,6 +191,116 @@
   animation: vaultTamperShake 420ms ease-in-out 1;
 }
 
+@keyframes syncFlushRing {
+  0% {
+    box-shadow: 0 0 0 0 rgb(26 102 102 / 0.35);
+    border-color: rgb(26 102 102 / 0.65);
+  }
+  55% {
+    box-shadow: 0 0 0 6px rgb(26 102 102 / 0);
+    border-color: rgb(39 105 59 / 0.85);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(26 102 102 / 0);
+    border-color: rgb(26 102 102 / 0.65);
+  }
+}
+
+@keyframes syncDotPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.35);
+  }
+}
+
+.sync-flushing-badge {
+  animation: syncFlushRing 1.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.sync-flushing-dot {
+  animation: syncDotPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes radarSweepRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes radarTelemetryPulse {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.18);
+  }
+  70% {
+    opacity: 0.14;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes radarNodePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(1.38);
+  }
+}
+
+.radar-sweep-arm {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: radarSweepRotate 4.6s linear infinite;
+  will-change: transform;
+}
+
+.radar-sweep-arm-fast {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: radarSweepRotate 1.75s linear infinite;
+  will-change: transform;
+}
+
+.radar-sweep-paused {
+  animation-play-state: paused;
+}
+
+.radar-pulse-ring {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: radarTelemetryPulse 1.9s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.radar-pulse-ring-delay {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: radarTelemetryPulse 1.9s cubic-bezier(0.16, 1, 0.3, 1) 0.95s infinite;
+  will-change: transform, opacity;
+}
+
+.radar-sync-node-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: radarNodePulse 1.25s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

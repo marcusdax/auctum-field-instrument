@@ -1,12 +1,12 @@
 {
-  "projectId": "REPLACE_WITH_AUCTUM_FIELD_FIREBASE_PROJECT",
-  "appId": "REPLACE_WITH_AUCTUM_FIELD_FIREBASE_PROJECT",
-  "apiKey": "REPLACE_WITH_AUCTUM_FIELD_FIREBASE_PROJECT",
-  "authDomain": "REPLACE_WITH_AUCTUM_FIELD_FIREBASE_PROJECT",
-  "firestoreDatabaseId": "REPLACE_WITH_AUCTUM_FIELD_FIREBASE_PROJECT",
-  "storageBucket": "REPLACE_WITH_AUCTUM_FIELD_FIREBASE_PROJECT",
-  "messagingSenderId": "REPLACE_WITH_AUCTUM_FIELD_FIREBASE_PROJECT",
+  "projectId": "evident-bedrock-501201-b3",
+  "appId": "1:721581897503:web:1bbd123ad00e564b91a22a",
+  "apiKey": "AIzaSyAX4b6kA1OqoEXaQe7fefXsZltbZqpOIWM",
+  "authDomain": "evident-bedrock-501201-b3.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-auctumfieldinstr-90439f12-a1d2-4036-90b7-d2a2abf9020b",
+  "storageBucket": "evident-bedrock-501201-b3.firebasestorage.app",
+  "messagingSenderId": "721581897503",
   "measurementId": "",
-  "oAuthClientId": "REPLACE_WITH_AUCTUM_FIELD_FIREBASE_PROJECT",
+  "oAuthClientId": "721581897503-gtt1hsec2rvtc6571j071sg1r2m71m6i.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }

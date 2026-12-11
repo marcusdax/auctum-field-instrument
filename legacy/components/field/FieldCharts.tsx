@@ -13,7 +13,15 @@ import {
   money,
 } from "@/field/model";
 
-export function GateCalibrationRadar({ axes }: { axes: RadarAxis[] }) {
+export function GateCalibrationRadar({
+  axes,
+  syncing = false,
+  queuedCount = 0,
+}: {
+  axes: RadarAxis[];
+  syncing?: boolean;
+  queuedCount?: number;
+}) {
   const [focusId, setFocusId] = useState<string>(axes[0]?.id ?? "normals");
   const size = 240;
   const cx = size / 2;
@@ -44,19 +52,36 @@ export function GateCalibrationRadar({ axes }: { axes: RadarAxis[] }) {
       .map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`)
       .join(" ") + " Z";
 
+  const startRad = (-90 - 44) * (Math.PI / 180);
+  const endRad = -90 * (Math.PI / 180);
+  const sweepPath = `M${cx},${cy} L${(cx + Math.cos(startRad) * maxR).toFixed(1)},${(cy + Math.sin(startRad) * maxR).toFixed(1)} A${maxR},${maxR} 0 0,1 ${(cx + Math.cos(endRad) * maxR).toFixed(1)},${(cy + Math.sin(endRad) * maxR).toFixed(1)} Z`;
+
   const focused = axes.find((a) => a.id === focusId) ?? axes[0]!;
   const passingCount = axes.filter((a) => a.value >= a.threshold).length;
+  const pulseActive = syncing || queuedCount > 0;
 
   return (
     <div className="border border-line p-3">
       <div className="flex items-baseline justify-between gap-2">
         <p className="eyebrow">Calibration radar</p>
         <p className="stat text-xs text-sage">
-          {passingCount}/{axes.length} at gate
+          {passingCount}/{axes.length} at gate{syncing ? " · Syncing" : queuedCount > 0 ? ` · ${queuedCount} queued` : ""}
         </p>
       </div>
       <div className="mt-2 grid grid-cols-1 items-center gap-3">
         <svg viewBox={`0 0 ${size} ${size}`} className="mx-auto w-full max-w-[205px]" role="img" aria-label="8-axis survey gate calibration radar chart">
+          <defs>
+            <linearGradient id="legacyRadarSweepGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="rgb(26 102 102 / 0.01)" />
+              <stop offset="100%" stopColor="rgb(26 102 102 / 0.32)" />
+            </linearGradient>
+          </defs>
+          {pulseActive && (
+            <g aria-hidden="true">
+              <circle cx={cx} cy={cy} r={maxR} fill="none" stroke="var(--color-teal)" strokeWidth="1.6" className="radar-pulse-ring" />
+              <circle cx={cx} cy={cy} r={maxR} fill="none" stroke="var(--color-verified)" strokeWidth="1.1" className="radar-pulse-ring-delay" />
+            </g>
+          )}
           {[0.25, 0.5, 0.75, 1].map((lvl) => (
             <path key={lvl} d={ringPath(lvl)} fill="none" stroke="var(--color-line)" strokeWidth="1" />
           ))}
@@ -78,6 +103,10 @@ export function GateCalibrationRadar({ axes }: { axes: RadarAxis[] }) {
               </g>
             );
           })}
+          <g aria-hidden="true" className={syncing ? "radar-sweep-arm-fast" : "radar-sweep-arm"}>
+            <path d={sweepPath} fill="url(#legacyRadarSweepGrad)" />
+            <line x1={cx} y1={cy} x2={cx} y2={cy - maxR} stroke="var(--color-teal)" strokeWidth="1.3" />
+          </g>
           <path d={thresholdPath} fill="none" stroke="var(--color-oxblood)" strokeDasharray="3 3" strokeWidth="1.2" />
           <path d={valuePath} fill="rgb(26 102 102 / 0.18)" stroke="var(--color-teal)" strokeWidth="1.8" />
           {axes.map((axis, i) => {
@@ -93,7 +122,7 @@ export function GateCalibrationRadar({ axes }: { axes: RadarAxis[] }) {
                 fill={pass ? "var(--color-verified)" : "var(--color-review)"}
                 stroke="var(--color-paper)"
                 strokeWidth="1.2"
-                className="cursor-pointer"
+                className={`cursor-pointer ${pulseActive && axis.id === "gnss" ? "radar-sync-node-pulse" : ""}`}
                 onClick={() => setFocusId(axis.id)}
               />
             );

@@ -45,7 +45,7 @@ export default defineConfig({
       },
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2,ttf}"],
+        globPatterns: ["**/*.{js,css,html,ico,png,jpg,svg,woff,woff2,ttf}"],
         // jsPDF's optional HTML/SVG renderers; the audit report never uses them.
         globIgnores: ["**/html2canvas*.js", "**/purify.es*.js", "**/index.es-*.js"],
         runtimeCaching: [

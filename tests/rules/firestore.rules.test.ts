@@ -196,3 +196,59 @@ describe("denied: the attack cases", () => {
     await assertFails(setDoc(doc(as("admin1"), "users/admin1"), { any: 1 }));
   });
 });
+
+describe("collector sync & audio memos", () => {
+  const cPlotPath = (uid = "collector1", id = sealed.plotId) => `collectors/${uid}/plots/${id}`;
+  const cMemoPath = (uid = "collector1", id = "MEMO-261211-AB12") => `collectors/${uid}/memos/${id}`;
+
+  function collectorPlotDoc(uid: string, over: Record<string, unknown> = {}) {
+    return {
+      ...plotDoc(uid),
+      ownerId: uid,
+      ...over,
+    };
+  }
+
+  function memoDoc(uid: string, over: Record<string, unknown> = {}) {
+    return {
+      memoId: "MEMO-261211-AB12",
+      ownerId: uid,
+      plotId: sealed.plotId,
+      detectedLanguage: "vi",
+      transcript: "Farmer confirmed no forest clearing since 2018; moisture measured at 11.8 percent.",
+      summary: "Confirmed pre-2020 coffee cultivation and dry parchment moisture.",
+      tags: [{ keyword: "pre-2020 baseline", category: "eudr" }],
+      complianceFlags: [],
+      suggestedAction: "Attach to plot packet.",
+      createdAt: serverTimestamp(),
+      ...over,
+    };
+  }
+
+  test("verified collector writes and lists own sealed plot and audio memo", async () => {
+    await assertSucceeds(setDoc(doc(as("collector1"), cPlotPath()), collectorPlotDoc("collector1")));
+    await assertSucceeds(getDoc(doc(as("collector1"), cPlotPath())));
+    await assertSucceeds(getDocs(collection(as("collector1"), "collectors/collector1/plots")));
+
+    await assertSucceeds(setDoc(doc(as("collector1"), cMemoPath()), memoDoc("collector1")));
+    await assertSucceeds(getDoc(doc(as("collector1"), cMemoPath())));
+    await assertSucceeds(getDocs(collection(as("collector1"), "collectors/collector1/memos")));
+  });
+
+  test("cross-user read/write and ghost fields on collector plots and memos are denied", async () => {
+    await assertFails(setDoc(doc(as("outsider"), cPlotPath("collector1")), collectorPlotDoc("collector1")));
+    await assertFails(setDoc(doc(as("collector1"), cPlotPath("collector1")), collectorPlotDoc("collector1", { ghost: 1 })));
+    await assertFails(setDoc(doc(as("collector1"), cPlotPath("collector1")), collectorPlotDoc("collector1", { demo: true })));
+    await assertFails(setDoc(doc(as("collector1"), cPlotPath("collector1")), collectorPlotDoc("collector1", { geojson: sealed.geojson })));
+    await assertFails(setDoc(doc(as("outsider"), cMemoPath("collector1")), memoDoc("collector1")));
+    await assertFails(
+      setDoc(
+        doc(as("collector1"), cMemoPath("collector1")),
+        memoDoc("collector1", {
+          tags: Array.from({ length: 21 }, (_, idx) => ({ keyword: `k${idx}`, category: "eudr" })),
+        }),
+      ),
+    );
+  });
+});
+

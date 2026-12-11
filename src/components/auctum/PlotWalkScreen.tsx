@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, Download, Footprints, MapPin, Play, RotateCcw, ShieldCheck, Square, Undo2 } from "lucide-react";
+import { Calculator, CheckCircle2, Download, Footprints, MapPin, Play, RotateCcw, ShieldCheck, Square, Undo2 } from "lucide-react";
 import { downloadTextFile } from "@/field/chain";
 import { acquireScreenWakeLock } from "@/auctum/device";
 import { CONSENT_SCRIPT } from "@/auctum/consentScript";
@@ -18,14 +18,24 @@ import {
   type SealedPlot,
   type WalkFinding,
 } from "@/auctum/plotWalk";
+import { useDemoTour } from "@/auctum/demoTour";
 import { usePlotWalk } from "@/auctum/plotStore";
 
-const btn = "inline-flex min-h-11 items-center justify-center gap-1.5 border border-line-strong bg-elevated px-3 text-sm disabled:opacity-40";
-const btnPrimary = "inline-flex min-h-11 items-center justify-center gap-1.5 border border-ink bg-ink px-3 text-sm text-paper disabled:opacity-40";
+const btn = "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap border border-line-strong bg-elevated px-3 text-sm disabled:opacity-40";
+const btnPrimary = "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap border border-ink bg-ink px-3 text-sm text-paper disabled:opacity-40";
 const input = "mt-1 min-h-11 w-full border border-line-strong bg-paper px-3 text-sm";
 
-export function PlotWalkScreen() {
+export function PlotWalkScreen({
+  onOpenVault,
+  onOpenAtlas,
+  onOpenRiskCalc,
+}: {
+  onOpenVault?: () => void;
+  onOpenAtlas?: () => void;
+  onOpenRiskCalc?: () => void;
+} = {}) {
   const { draft, sealed, setDraft, addSealed, resetDraft, status, notice, saveError, storage, hydrate, dismissNotice } = usePlotWalk();
+  const tour = useDemoTour();
   useEffect(() => {
     void hydrate();
   }, [hydrate]);
@@ -40,14 +50,42 @@ export function PlotWalkScreen() {
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-      <header>
-        <p className="eyebrow">Plot Walk · {draft.plotId}</p>
-        <h1 className="wordmark mt-1 text-3xl">Map a plot, with consent</h1>
-        <p className="mt-2 text-sm text-sage">
-          Read the consent script, walk the boundary with the farmer, fix anything the checks flag, then seal. Works with no
-          signal; sealed plots wait on this phone until they sync.
-        </p>
-        <p className="mt-1 stat text-xs text-sage">Storage: {storage}</p>
+      <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p className="eyebrow">Plot Walk · {draft.plotId}</p>
+          <h1 className="wordmark mt-1 text-3xl">Map a plot, with consent</h1>
+          <p className="mt-2 text-sm text-sage">
+            Read the consent script, walk the boundary with the farmer, fix anything the checks flag, then seal. Works with no
+            signal; sealed plots wait on this phone until they sync.
+          </p>
+          <p className="mt-1 stat text-xs text-sage">Storage: {storage}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={btn}
+            onClick={() => (onOpenRiskCalc ?? onOpenAtlas)?.()}
+          >
+            <Calculator className="size-4" aria-hidden />
+            <span>Risk Calc &amp; Radar</span>
+          </button>
+          <button
+            type="button"
+            className={btn}
+            disabled={tour.busy}
+            onClick={async () => {
+              if (!tour.seeded) {
+                await tour.startDemo();
+              } else {
+                tour.setStep(1);
+              }
+              onOpenAtlas?.();
+            }}
+          >
+            <Play className="size-4" aria-hidden />
+            <span>{tour.busy ? "Loading Demo…" : tour.seeded ? "Open Guided Demo" : "Launch 6-Plot Demo"}</span>
+          </button>
+        </div>
       </header>
 
       {notice && (
@@ -81,7 +119,7 @@ export function PlotWalkScreen() {
         />
       )}
 
-      <SealedList sealed={sealed} />
+      <SealedList sealed={sealed} onOpenVault={onOpenVault} />
     </div>
   );
 }
@@ -335,8 +373,53 @@ function Findings({ findings }: { findings: WalkFinding[] }) {
   );
 }
 
-/** Offline sketch of the walk in local metres; no map tiles needed. */
+/** Offline sketch of the walk in local metres, with optional Offline Vector Tile underlay. */
 function PlotSketch({ fixes, mode }: { fixes: GpsFix[]; mode: PlotDraft["mode"] }) {
+  const [viewMode, setViewMode] = useState<"sketch" | "tiles">("sketch");
+  const tileCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (viewMode !== "tiles" || fixes.length === 0 || !tileCanvasRef.current) return;
+    const canvas = tileCanvasRef.current;
+    const size = 256;
+    const z = 14;
+    const lat = fixes[0].lat;
+    const lon = fixes[0].lon;
+    const n = 2 ** z;
+    const tileX = Math.floor(((lon + 180) / 360) * n);
+    const latRad = (lat * Math.PI) / 180;
+    const tileY = Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n);
+
+    void import("@/auctum/offlineVectorTiles").then(({ drawOfflineVectorTile, latLonToTilePixel }) => {
+      drawOfflineVectorTile(canvas, { x: tileX, y: tileY, z }, size);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      ctx.save();
+      ctx.strokeStyle = "#17231d";
+      ctx.fillStyle = "rgba(39, 105, 59, 0.22)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      fixes.forEach((f, idx) => {
+        const { px, py } = latLonToTilePixel(f.lat, f.lon, tileX, tileY, z, size);
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      if (mode === "polygon" && fixes.length > 2) {
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.stroke();
+
+      const startPt = latLonToTilePixel(fixes[0].lat, fixes[0].lon, tileX, tileY, z, size);
+      ctx.fillStyle = "#8c2f22";
+      ctx.beginPath();
+      ctx.arc(startPt.px, startPt.py, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+  }, [viewMode, fixes, mode]);
+
   if (fixes.length === 0) return null;
   const lat0 = fixes[0].lat;
   const k = Math.cos((lat0 * Math.PI) / 180);
@@ -351,16 +434,39 @@ function PlotSketch({ fixes, mode }: { fixes: GpsFix[]; mode: PlotDraft["mode"] 
   const path = pts.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
   return (
     <figure className="mt-3 border border-line bg-paper">
-      <svg viewBox={vb} className="aspect-square w-full" role="img" aria-label={`Sketch of ${fixes.length} recorded positions`}>
-        {mode === "polygon" && fixes.length > 2 && <path d={`${path} Z`} fill="#315c26" fillOpacity={0.12} stroke="none" />}
-        {mode === "polygon" && <path d={path} fill="none" stroke="#17231d" strokeWidth={sw * 2} strokeLinejoin="round" />}
-        {mode === "polygon" && fixes.length > 2 && (
-          <line x1={pts.at(-1)!.x} y1={pts.at(-1)!.y} x2={pts[0].x} y2={pts[0].y} stroke="#8c2f22" strokeWidth={sw * 1.5} strokeDasharray={`${sw * 4} ${sw * 3}`} />
-        )}
-        {pts.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r={sw * (i === 0 ? 5 : 2.5)} fill={i === 0 ? "#8c2f22" : "#17231d"} />
-        ))}
-      </svg>
+      <div className="flex items-center justify-between border-b border-line px-2 py-1.5">
+        <span className="eyebrow">Walk track preview</span>
+        <div className="flex gap-1">
+          <button
+            type="button"
+            onClick={() => setViewMode("sketch")}
+            className={`min-h-8 border px-2 text-xs ${viewMode === "sketch" ? "border-ink bg-ink text-paper" : "border-line-strong bg-paper"}`}
+          >
+            Meter Sketch
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("tiles")}
+            className={`min-h-8 border px-2 text-xs ${viewMode === "tiles" ? "border-ink bg-ink text-paper" : "border-line-strong bg-paper"}`}
+          >
+            Offline Vector Tile
+          </button>
+        </div>
+      </div>
+      {viewMode === "sketch" ? (
+        <svg viewBox={vb} className="aspect-square w-full" role="img" aria-label={`Sketch of ${fixes.length} recorded positions`}>
+          {mode === "polygon" && fixes.length > 2 && <path d={`${path} Z`} fill="#315c26" fillOpacity={0.12} stroke="none" />}
+          {mode === "polygon" && <path d={path} fill="none" stroke="#17231d" strokeWidth={sw * 2} strokeLinejoin="round" />}
+          {mode === "polygon" && fixes.length > 2 && (
+            <line x1={pts.at(-1)!.x} y1={pts.at(-1)!.y} x2={pts[0].x} y2={pts[0].y} stroke="#8c2f22" strokeWidth={sw * 1.5} strokeDasharray={`${sw * 4} ${sw * 3}`} />
+          )}
+          {pts.map((p, i) => (
+            <circle key={i} cx={p.x} cy={p.y} r={sw * (i === 0 ? 5 : 2.5)} fill={i === 0 ? "#8c2f22" : "#17231d"} />
+          ))}
+        </svg>
+      ) : (
+        <canvas ref={tileCanvasRef} width={256} height={256} className="aspect-square w-full" aria-label="Offline vector tile plot overlay" />
+      )}
       <figcaption className="flex items-center justify-between border-t border-line px-2 py-1 text-xs text-sage">
         <span>
           <MapPin className="inline size-3 text-oxblood" /> start corner
@@ -425,12 +531,19 @@ function SealStep(props: {
   );
 }
 
-function SealedList({ sealed }: { sealed: SealedPlot[] }) {
+function SealedList({ sealed, onOpenVault }: { sealed: SealedPlot[]; onOpenVault?: () => void }) {
   const [verdict, setVerdict] = useState<Record<string, string>>({});
   if (sealed.length === 0) return null;
   return (
     <section className="border border-line p-4">
-      <p className="eyebrow">Sealed on this phone · {sealed.length}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="eyebrow">Sealed on this phone · {sealed.length}</p>
+        {onOpenVault && (
+          <button type="button" className={btn} onClick={onOpenVault}>
+            <ShieldCheck className="size-4" /> Open Vault (bulk verify &amp; PDF)
+          </button>
+        )}
+      </div>
       <ul className="mt-2 flex flex-col gap-3">
         {sealed.map((s) => (
           <li key={s.plotId} className="border border-line p-3">
