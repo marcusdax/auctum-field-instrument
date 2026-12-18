@@ -301,9 +301,11 @@ describe("collector modular field tools (toolEnablements & toolActions)", () => 
 
   test("cross-user access, ghost fields, invalid hashes, and updates/deletes on toolActions are denied", async () => {
     await assertFails(setDoc(doc(as("outsider"), cEnablePath("collector1")), enableDoc("collector1")));
+    await assertFails(getDocs(collection(as("outsider"), "collectors/collector1/toolEnablements")));
     await assertFails(setDoc(doc(as("collector1"), cEnablePath("collector1")), enableDoc("collector1", { sortOrder: 999 })));
     await assertFails(setDoc(doc(as("collector1"), cActionPath("collector1")), actionDoc("collector1", { ghost: true })));
     await assertFails(setDoc(doc(as("collector1"), cActionPath("collector1")), actionDoc("collector1", { idempotencyKey: "bad" })));
+    await assertFails(getDocs(collection(as("outsider"), "collectors/collector1/toolActions")));
 
     await setDoc(doc(as("collector1"), cActionPath()), actionDoc("collector1"));
     await assertFails(updateDoc(doc(as("collector1"), cActionPath()), { farmId: "OTHER" }));
