@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import express, { type Request, type Response } from "express";
 import { GoogleGenAI, Type } from "@google/genai";
 import pkg from "./package.json" with { type: "json" };
+import { aiBlocked, redactPii, type AiBlockCode } from "./src/auctum/aiGuard";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -41,6 +42,10 @@ function normalizeAudioMime(raw: unknown): string | null {
   if (base === "audio/x-wav") return "audio/wav";
   if (base === "audio/x-m4a" || base === "audio/m4a") return "audio/mp4";
   return base;
+}
+
+function sendBlocked(res: Response, status: number, code: AiBlockCode) {
+  res.status(status).json({ blocked: aiBlocked(code) });
 }
 
 const VALID_TAG_CATEGORIES = new Set(["crop", "eudr", "labour", "finance", "quality", "location"]);
@@ -80,7 +85,7 @@ async function startServer() {
     }
 
     const safePlotId = typeof plotId === "string" ? plotId.trim().slice(0, 32) : "";
-    const safeNote = typeof contextNote === "string" ? contextNote.trim().slice(0, 240) : "";
+    const safeNote = typeof contextNote === "string" ? redactPii(contextNote.trim().slice(0, 240)).text : "";
 
     try {
       const transcribeResp = await ai.models.generateContent({
@@ -116,8 +121,8 @@ async function startServer() {
         "- complianceFlags: specific EUDR or labour/custody warning strings if any risks exist (empty array if clean).",
         "- suggestedAction: concise recommended next step for the field collector or importer.",
         "",
-        "Transcript:",
-        transcript.slice(0, 10000),
+        "Transcript (personal details replaced with [phone], [email], [id]):",
+        redactPii(transcript.slice(0, 10000)).text,
       ]
         .filter(Boolean)
         .join("\n");
@@ -266,14 +271,14 @@ async function startServer() {
     const summaryByTool: Record<string, { primaryKpi: string; secondaryDetail: string; alertCount: number }> = {
       field_scouting: { primaryKpi: "3 open alerts", secondaryDetail: "East ridge leaf rust check · Plot DL-0142", alertCount: 3 },
       labor_tasks: { primaryKpi: "6 / 8 blocks done", secondaryDetail: "Selective cherry pick · 4 workers on ridge", alertCount: 2 },
-      compliance_traceability: { primaryKpi: "EU 2023/1115 Ready", secondaryDetail: "GPS polygon + farmer consent locked on device", alertCount: 0 },
+      compliance_traceability: { primaryKpi: "Not checked", secondaryDetail: "Sample data · run a plot walk to check EUDR status", alertCount: 0 },
       weather_irrigation: { primaryKpi: "24°C · 18 mm rain", secondaryDetail: "Optimal morning drip window · Humidity 74%", alertCount: 0 },
       input_inventory: { primaryKpi: "42 bags NPK left", secondaryDetail: "Storehouse B · Trichoderma stock nominal", alertCount: 1 },
       equipment_maintenance: { primaryKpi: "Pulper 420 hrs OK", secondaryDetail: "Next tractor oil check in 30 engine hrs", alertCount: 0 },
       crop_planning: { primaryKpi: "2.8 t/ha projected", secondaryDetail: "Cherry ripening 82% · Peak harvest in 9 days", alertCount: 0 },
       market_prices: { primaryKpi: "118k VND / kg", secondaryDetail: "Dak Lak R1 Robusta FAQ (+4k vs last week)", alertCount: 0 },
       finance_invoicing: { primaryKpi: "2 batches pending", secondaryDetail: "412M VND settlement ready for review", alertCount: 2 },
-      contracts: { primaryKpi: "18.0 / 24.0 MT filled", secondaryDetail: "EU Forward Lot DE-HAM-2612 · EUDR verified", alertCount: 0 },
+      contracts: { primaryKpi: "18.0 / 24.0 MT filled", secondaryDetail: "Sample data · EUDR status not checked", alertCount: 0 },
     };
     const meta = summaryByTool[toolId]!;
     res.json({
@@ -282,6 +287,8 @@ async function startServer() {
       primaryKpi: meta.primaryKpi,
       secondaryDetail: extraEntries[0]?.summary ? `Synced: ${extraEntries[0].summary}` : meta.secondaryDetail,
       alertCount: meta.alertCount,
+      // These figures are placeholders until the platform sync is connected.
+      isSample: true,
       serverVersion: version,
       syncedAt: now,
       recentEntries: extraEntries.slice(0, 6),
@@ -356,55 +363,66 @@ async function startServer() {
     res.status(202).json({ accepted: events.length });
   });
 
+  // Research helpers. A model answer here is advice only: it never states that
+  // a lot or document is compliant. When the model is unavailable the response is
+  // an explicit block (code, reason, remedy), never an invented result.
   app.post("/api/v1/research/embed", async (req: Request, res: Response) => {
-    const query = typeof req.body?.query === "string" ? req.body.query.trim() : "";
-    if (!ai || !query) {
-      res.json({ summary: `Corpus match synthesized for "${query}": Verified against K-Dense & Wiley Scholar gateway.`, score: 0.945 });
-      return;
-    }
+    const query = typeof req.body?.query === "string" ? req.body.query.trim().slice(0, 2000) : "";
+    if (!query) return sendBlocked(res, 400, "AI_EMPTY_INPUT");
+    if (!ai) return sendBlocked(res, 503, "AI_NOT_CONFIGURED");
     try {
       const resp = await ai.models.generateContent({
         model: "gemini-4-hydrogen",
-        contents: `Synthesize a concise research matching summary for this agricultural / EUDR inquiry: "${query}". Return 2 sentences of rigorous insight grounded in agricultural science.`,
+        contents: `Give a concise, 2-sentence research summary for this agricultural / EUDR question. Say plainly when evidence is uncertain. Question: "${redactPii(query).text}"`,
       });
-      res.json({ summary: resp.text?.trim() || "Corpus match found.", score: 0.952 });
-    } catch {
-      res.json({ summary: `Corpus match synthesized for "${query}".`, score: 0.915 });
+      const summary = resp.text?.trim();
+      if (!summary) return sendBlocked(res, 502, "AI_EMPTY_RESPONSE");
+      res.json({ summary: summary.slice(0, 2000), advisory: true, model: "gemini-4-hydrogen" });
+    } catch (err) {
+      console.error("research/embed failed:", err instanceof Error ? err.message : String(err));
+      sendBlocked(res, 502, "AI_UPSTREAM_FAILED");
     }
   });
 
   app.post("/api/v1/research/analyze-doc", async (req: Request, res: Response) => {
     const content = typeof req.body?.content === "string" ? req.body.content.trim() : "";
-    if (!ai || !content) {
-      res.json({ analysis: "Document Analysis Summary: All EUDR 2023/1115 articles verified. Zero deforestation flags detected." });
-      return;
-    }
+    if (!content) return sendBlocked(res, 400, "AI_EMPTY_INPUT");
+    if (!ai) return sendBlocked(res, 503, "AI_NOT_CONFIGURED");
     try {
       const resp = await ai.models.generateContent({
         model: "gemini-4-hydrogen",
-        contents: `Analyze this agricultural compliance document or settlement record and provide a structured audit summary:\n\n${content.slice(0, 8000)}`,
+        contents: [
+          "Review this agricultural compliance document or settlement record and list what it contains and what looks missing or inconsistent.",
+          "Do not state that anything is compliant, verified or approved; a person makes that decision.",
+          "",
+          redactPii(content.slice(0, 8000)).text,
+        ].join("\n"),
       });
-      res.json({ analysis: resp.text?.trim() || "Analysis complete." });
-    } catch {
-      res.json({ analysis: "Document Analysis Summary: Verified structure and compliance metadata." });
+      const analysis = resp.text?.trim();
+      if (!analysis) return sendBlocked(res, 502, "AI_EMPTY_RESPONSE");
+      res.json({ analysis: analysis.slice(0, 6000), advisory: true, model: "gemini-4-hydrogen" });
+    } catch (err) {
+      console.error("research/analyze-doc failed:", err instanceof Error ? err.message : String(err));
+      sendBlocked(res, 502, "AI_UPSTREAM_FAILED");
     }
   });
 
   app.post("/api/v1/research/translate", async (req: Request, res: Response) => {
-    const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
-    const targetLang = typeof req.body?.targetLang === "string" ? req.body.targetLang : "vi";
-    if (!ai || !text) {
-      res.json({ translated: `[Simulated ${targetLang} translation]: ${text}` });
-      return;
-    }
+    const text = typeof req.body?.text === "string" ? req.body.text.trim().slice(0, 4000) : "";
+    const targetLang = typeof req.body?.targetLang === "string" ? req.body.targetLang.slice(0, 12) : "vi";
+    if (!text) return sendBlocked(res, 400, "AI_EMPTY_INPUT");
+    if (!ai) return sendBlocked(res, 503, "AI_NOT_CONFIGURED");
     try {
       const resp = await ai.models.generateContent({
         model: "gemini-4-hydrogen",
-        contents: `Translate the following agricultural field text into target language code "${targetLang}" with professional terminology: "${text}"`,
+        contents: `Translate the following agricultural field text into language code "${targetLang}". Return only the translation.\n\n${redactPii(text).text}`,
       });
-      res.json({ translated: resp.text?.trim() || text });
-    } catch {
-      res.json({ translated: text });
+      const translated = resp.text?.trim();
+      if (!translated) return sendBlocked(res, 502, "AI_EMPTY_RESPONSE");
+      res.json({ translated: translated.slice(0, 6000), machineTranslated: true });
+    } catch (err) {
+      console.error("research/translate failed:", err instanceof Error ? err.message : String(err));
+      sendBlocked(res, 502, "AI_UPSTREAM_FAILED");
     }
   });
 

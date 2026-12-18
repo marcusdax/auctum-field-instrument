@@ -230,6 +230,9 @@ function ToolCardInner({
           <p className="mt-1 text-sm text-ink-soft">
             {snapshot?.secondaryDetail ?? tool.shortDesc}
           </p>
+          {snapshot?.isSample && (
+            <p className="mt-1 text-xs font-medium text-review">Sample figures, not from this farm yet</p>
+          )}
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">

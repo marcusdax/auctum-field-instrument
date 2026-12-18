@@ -92,6 +92,8 @@ export interface ToolSnapshot {
   primaryKpi: string;
   secondaryDetail: string;
   alertCount: number;
+  /** True while the figures are placeholders, not data from this farm. */
+  isSample?: boolean;
   serverVersion: number;
   syncedAt: string;
   recentEntries: Array<{
@@ -544,6 +546,7 @@ export function buildBaselineSnapshot(toolId: ToolId, farmId: string, nowIso = n
         farmId,
         primaryKpi: "3 open alerts",
         secondaryDetail: "East ridge leaf rust check · Plot DL-0142",
+        isSample: true,
         alertCount: 3,
         serverVersion: 4,
         syncedAt: nowIso,
@@ -557,6 +560,7 @@ export function buildBaselineSnapshot(toolId: ToolId, farmId: string, nowIso = n
         farmId,
         primaryKpi: "6 / 8 blocks done",
         secondaryDetail: "Selective cherry pick · 4 workers on ridge",
+        isSample: true,
         alertCount: 2,
         serverVersion: 3,
         syncedAt: nowIso,
@@ -568,13 +572,14 @@ export function buildBaselineSnapshot(toolId: ToolId, farmId: string, nowIso = n
       return {
         toolId,
         farmId,
-        primaryKpi: "EU 2023/1115 Ready",
-        secondaryDetail: "GPS polygon + farmer consent locked on device",
+        primaryKpi: "Not checked",
+        secondaryDetail: "Sample data · run a plot walk to check EUDR status",
+        isSample: true,
         alertCount: 0,
         serverVersion: 5,
         syncedAt: nowIso,
         recentEntries: [
-          { id: "cp-1", summary: "Forest buffer stake verified intact", at: nowIso, source: "server" },
+          { id: "cp-1", summary: "Sample entry · forest buffer stake check", at: nowIso, source: "server" },
         ],
       };
     case "weather_irrigation":
@@ -583,6 +588,7 @@ export function buildBaselineSnapshot(toolId: ToolId, farmId: string, nowIso = n
         farmId,
         primaryKpi: "24°C · 18 mm rain",
         secondaryDetail: "Optimal morning drip window · Humidity 74%",
+        isSample: true,
         alertCount: 0,
         serverVersion: 2,
         syncedAt: nowIso,
@@ -594,6 +600,7 @@ export function buildBaselineSnapshot(toolId: ToolId, farmId: string, nowIso = n
         farmId,
         primaryKpi: "42 bags NPK left",
         secondaryDetail: "Storehouse B · Trichoderma stock nominal",
+        isSample: true,
         alertCount: 1,
         serverVersion: 7,
         syncedAt: nowIso,
@@ -607,6 +614,7 @@ export function buildBaselineSnapshot(toolId: ToolId, farmId: string, nowIso = n
         farmId,
         primaryKpi: "Pulper 420 hrs OK",
         secondaryDetail: "Next tractor oil check in 30 engine hrs",
+        isSample: true,
         alertCount: 0,
         serverVersion: 2,
         syncedAt: nowIso,
@@ -618,6 +626,7 @@ export function buildBaselineSnapshot(toolId: ToolId, farmId: string, nowIso = n
         farmId,
         primaryKpi: "2.8 t/ha projected",
         secondaryDetail: "Cherry ripening 82% · Peak harvest in 9 days",
+        isSample: true,
         alertCount: 0,
         serverVersion: 2,
         syncedAt: nowIso,
@@ -629,6 +638,7 @@ export function buildBaselineSnapshot(toolId: ToolId, farmId: string, nowIso = n
         farmId,
         primaryKpi: "118k VND / kg",
         secondaryDetail: "Dak Lak R1 Robusta FAQ (+4k vs last week)",
+        isSample: true,
         alertCount: 0,
         serverVersion: 6,
         syncedAt: nowIso,
@@ -640,6 +650,7 @@ export function buildBaselineSnapshot(toolId: ToolId, farmId: string, nowIso = n
         farmId,
         primaryKpi: "2 batches pending",
         secondaryDetail: "412M VND settlement ready for review",
+        isSample: true,
         alertCount: 2,
         serverVersion: 4,
         syncedAt: nowIso,
@@ -650,7 +661,8 @@ export function buildBaselineSnapshot(toolId: ToolId, farmId: string, nowIso = n
         toolId,
         farmId,
         primaryKpi: "18.0 / 24.0 MT filled",
-        secondaryDetail: "EU Forward Lot DE-HAM-2612 · EUDR verified",
+        secondaryDetail: "Sample data · EUDR status not checked",
+        isSample: true,
         alertCount: 0,
         serverVersion: 3,
         syncedAt: nowIso,
