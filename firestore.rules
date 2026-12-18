@@ -195,7 +195,7 @@ service cloud.firestore {
 
       match /toolEnablements/{toolId} {
         allow get: if isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isOwner(userId);
         allow create: if isOwner(userId) && validToolEnablement(userId, toolId);
         allow update: if isOwner(userId)
           && validToolEnablement(userId, toolId)
@@ -205,7 +205,7 @@ service cloud.firestore {
 
       match /toolActions/{actionId} {
         allow get: if isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isOwner(userId);
         allow create: if isOwner(userId) && validToolAction(userId, actionId);
         allow update, delete: if false;
       }
