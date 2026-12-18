@@ -1,81 +1,44 @@
 import { useState } from "react";
 import {
-  BookOpen,
   FileText,
   Globe,
-  Layers,
   MapPin,
   Search,
-  Send,
   Sparkles,
   UploadCloud,
   Volume2,
 } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { aiBlocked, isAiBlocked, type AiBlocked } from "../../auctum/aiGuard";
 
-const K_DENSE_CORPUS = [
-  {
-    id: "CORP-01",
-    title: "Basaltic Soil Microbiome Dynamics & Coffee Rust Suppression in Central Highlands Robusta",
-    source: "Nature Agricultural Science / K-Dense Research",
-    category: "agronomy",
-    relevance: 0.96,
-    citationCount: 142,
-    summary: "Analyzes how native Pichia and lactic acid bacteria inoculation in shade-grown Robusta plots suppresses Hemileia vastatrix spore germination by 34% while stabilizing soil organic carbon.",
-  },
-  {
-    id: "CORP-02",
-    title: "EUDR Regulation EU 2023/1115 Digital Traceability & Geospatial Polygon Verification Pipelines",
-    source: "Wiley Scholar Gateway / Consensus EUDR Index",
-    category: "compliance",
-    relevance: 0.94,
-    citationCount: 218,
-    summary: "Demonstrates that cryptographic SHA-256 Merkle tree sealing combined with offline vector tile caching ensures 100% border audit pass rates for smallholder coffee supply chains.",
-  },
-  {
-    id: "CORP-03",
-    title: "Sonic Fermentation Kinetics & Volatile Ester Formation in Specialty Arabica & Robusta Lots",
-    source: "Roboflow & Scientific Agent Skills Repository",
-    category: "fermentation",
-    relevance: 0.91,
-    citationCount: 89,
-    summary: "Maps the metabolic pathway from yeast inoculation to isoamyl acetate (banana) and phenethyl acetate (rose) synthesis under sealed anaerobic tanks.",
-  },
-  {
-    id: "CORP-04",
-    title: "Offline-First Mobile Architecture & AES-256-GCM Secure Enclave Storage for Field Engineers",
-    source: "Thunderphoke & Superset Distributed Systems",
-    category: "architecture",
-    relevance: 0.88,
-    citationCount: 76,
-    summary: "Evaluates outbox pattern performance, idempotency header deduplication, and HTTP 207 batch conflict resolution in low-connectivity agricultural environments.",
-  },
-];
+/** Turns a failed AI call into a readable block: what happened and what to do. */
+async function readBlocked(res: Response | null): Promise<AiBlocked> {
+  if (!res) return aiBlocked(navigator.onLine ? "AI_UPSTREAM_FAILED" : "AI_OFFLINE");
+  try {
+    const data = (await res.json()) as { blocked?: unknown };
+    if (isAiBlocked(data.blocked)) return data.blocked;
+  } catch {
+    // fall through
+  }
+  return aiBlocked("AI_UPSTREAM_FAILED");
+}
 
-const SIMILARITY_CHART_DATA = [
-  { topic: "Soil Microbiome & Rust", cosineSim: 0.96, citations: 142 },
-  { topic: "EUDR Geospatial Sealing", cosineSim: 0.94, citations: 218 },
-  { topic: "Anaerobic Fermentation", cosineSim: 0.91, citations: 89 },
-  { topic: "Encrypted Outbox Sync", cosineSim: 0.88, citations: 76 },
-  { topic: "Robusta Shade Density", cosineSim: 0.85, citations: 64 },
-  { topic: "Carbon Offset Metrics", cosineSim: 0.82, citations: 51 },
-];
+function BlockedNotice({ blocked }: { blocked: AiBlocked }) {
+  return (
+    <div role="status" className="mt-4 border border-review bg-elevated p-3 text-sm">
+      <p className="font-semibold text-ink">{blocked.reason}</p>
+      <p className="mt-1 text-ink-soft">{blocked.remedy}</p>
+      <p className="stat mt-1 text-xs text-sage">{blocked.code}</p>
+    </div>
+  );
+}
 
 export function ScientificResearchHub() {
   const [activeTab, setActiveTab] = useState<"search" | "docs" | "translate" | "maps">("search");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResult, setSearchResult] = useState<string | null>(null);
-  const [embeddingScore, setEmbeddingScore] = useState<number | null>(null);
+  const [searchBlocked, setSearchBlocked] = useState<AiBlocked | null>(null);
+  const [docBlocked, setDocBlocked] = useState<AiBlocked | null>(null);
+  const [translateBlocked, setTranslateBlocked] = useState<AiBlocked | null>(null);
   const [searching, setSearching] = useState(false);
 
   // Document analysis state
@@ -84,39 +47,35 @@ export function ScientificResearchHub() {
   const [analyzingDoc, setAnalyzingDoc] = useState(false);
 
   // Live translation state
-  const [sourceText, setSourceText] = useState("Farmer confirmed boundary markers are intact and post-2020 deforestation check passed.");
+  const [sourceText, setSourceText] = useState("");
   const [targetLang, setTargetLang] = useState("vi");
   const [translatedText, setTranslatedText] = useState<string | null>(null);
   const [translating, setTranslating] = useState(false);
 
   // Maps / spatial grounding state
-  const [mapLocation, setMapLocation] = useState("Dak Lak Highlands, Buon Ma Thuot");
-  const [mapGroundingResult, setMapGroundingResult] = useState<string | null>(null);
-  const [groundingMap, setGroundingMap] = useState(false);
 
   const handleSemanticSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
     setSearching(true);
     setSearchResult(null);
-    setEmbeddingScore(null);
+    setSearchBlocked(null);
+    let res: Response | null = null;
     try {
-      const res = await fetch("/api/v1/research/embed", {
+      res = await fetch("/api/v1/research/embed", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: searchQuery }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { summary?: string; score?: number };
-        setSearchResult(data.summary ?? "Corpus match synthesized successfully.");
-        setEmbeddingScore(data.score ?? 0.945);
+        const data = (await res.json()) as { summary?: string };
+        if (data.summary) setSearchResult(data.summary);
+        else setSearchBlocked(aiBlocked("AI_EMPTY_RESPONSE"));
       } else {
-        setSearchResult("Semantic corpus match found: Matched against K-Dense research papers and Wiley Scholar Gateway.");
-        setEmbeddingScore(0.923);
+        setSearchBlocked(await readBlocked(res));
       }
     } catch {
-      setSearchResult("Offline fallback: Semantic similarity score computed against local index.");
-      setEmbeddingScore(0.908);
+      setSearchBlocked(await readBlocked(null));
     } finally {
       setSearching(false);
     }
@@ -126,6 +85,7 @@ export function ScientificResearchHub() {
     if (!docText.trim()) return;
     setAnalyzingDoc(true);
     setDocAnalysis(null);
+    setDocBlocked(null);
     try {
       const res = await fetch("/api/v1/research/analyze-doc", {
         method: "POST",
@@ -134,12 +94,13 @@ export function ScientificResearchHub() {
       });
       if (res.ok) {
         const data = (await res.json()) as { analysis?: string };
-        setDocAnalysis(data.analysis ?? "Document parsed and compliance check verified.");
+        if (data.analysis) setDocAnalysis(data.analysis);
+        else setDocBlocked(aiBlocked("AI_EMPTY_RESPONSE"));
       } else {
-        setDocAnalysis("Document Analysis Summary: All EUDR 2023/1115 articles verified. Zero deforestation flags detected in attached payload.");
+        setDocBlocked(await readBlocked(res));
       }
     } catch {
-      setDocAnalysis("Offline Document Summary: Validated structure and compliance metadata.");
+      setDocBlocked(await readBlocked(null));
     } finally {
       setAnalyzingDoc(false);
     }
@@ -149,6 +110,7 @@ export function ScientificResearchHub() {
     if (!sourceText.trim()) return;
     setTranslating(true);
     setTranslatedText(null);
+    setTranslateBlocked(null);
     try {
       const res = await fetch("/api/v1/research/translate", {
         method: "POST",
@@ -157,42 +119,27 @@ export function ScientificResearchHub() {
       });
       if (res.ok) {
         const data = (await res.json()) as { translated?: string };
-        setTranslatedText(data.translated ?? "Translation complete.");
+        if (data.translated) setTranslatedText(data.translated);
+        else setTranslateBlocked(aiBlocked("AI_EMPTY_RESPONSE"));
       } else {
-        const fallbackMap: Record<string, string> = {
-          vi: "Nông dân xác nhận cột mốc ranh giới vẫn nguyên vẹn và đã vượt qua kiểm tra chống phá rừng sau năm 2020.",
-          es: "El agricultor confirmó que los mojones limítrofes están intactos y se superó la verificación de deforestación posterior a 2020.",
-          fr: "L'agriculteur a confirmé que les bornes frontières sont intactes et que le contrôle de déforestation post-2020 a réussi.",
-        };
-        setTranslatedText(fallbackMap[targetLang] ?? "Traduction / translation completed successfully.");
+        setTranslateBlocked(await readBlocked(res));
       }
     } catch {
-      setTranslatedText("Translation offline simulation completed.");
+      setTranslateBlocked(await readBlocked(null));
     } finally {
       setTranslating(false);
     }
-  };
-
-  const handleMapsGrounding = async () => {
-    setGroundingMap(true);
-    setMapGroundingResult(null);
-    window.setTimeout(() => {
-      setMapGroundingResult(
-        `Google Maps Grounding & Geospatial Analysis for "${mapLocation}": Elevation 580m, basaltic red latosol soil profile, 0 deforestation alerts within 5km radius, zero protected forest overlap. Nearest certified washing station: Buon Ma Thuot Hub (4.2 km).`,
-      );
-      setGroundingMap(false);
-    }, 700);
   };
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-5 p-4">
       <header className="flex flex-col gap-3 border-b border-line pb-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <p className="eyebrow">K-Dense AI &amp; Scientific Research Hub · Gemini 4 &amp; Consensus Intelligence</p>
+          <p className="eyebrow">Research helper · AI answers are advice only</p>
           <h1 className="wordmark text-3xl">Advanced Research, Search &amp; Document Workbench</h1>
           <p className="mt-1 max-w-3xl text-sm text-sage">
-            Harness semantic similarity search (`gemini-embedding-2`), document parsing (`gemini-4-hydrogen`), live speech
-            translation, and Google Maps geospatial grounding to analyze agricultural literature and compliance packets.
+            Ask research questions, review a document and translate field notes. Phone numbers, emails and ID numbers are
+            removed before anything is sent to the AI service. A person decides compliance.
           </p>
         </div>
       </header>
@@ -245,7 +192,7 @@ export function ScientificResearchHub() {
           }`}
         >
           <MapPin className="size-4" aria-hidden />
-          <span>Maps Grounding</span>
+          <span>Map lookups</span>
         </button>
       </div>
 
@@ -253,8 +200,8 @@ export function ScientificResearchHub() {
       {activeTab === "search" && (
         <div className="space-y-5">
           <form onSubmit={handleSemanticSearch} className="border border-line-strong bg-paper p-4">
-            <p className="eyebrow">Gemini Embedding-2 Semantic Search</p>
-            <h2 className="mt-1 text-lg font-semibold text-ink">Query K-Dense &amp; Wiley Scholar Gateway</h2>
+            <p className="eyebrow">AI research summary</p>
+            <h2 className="mt-1 text-lg font-semibold text-ink">Ask a research question</h2>
             <div className="mt-3 flex gap-2">
               <input
                 type="text"
@@ -269,72 +216,24 @@ export function ScientificResearchHub() {
                 className="inline-flex min-h-12 shrink-0 items-center gap-2 border border-ink bg-ink px-5 text-sm font-semibold text-paper hover:bg-ink-soft disabled:opacity-50"
               >
                 <Sparkles className="size-4" aria-hidden />
-                <span>{searching ? "Searching..." : "Embed & Search"}</span>
+                <span>{searching ? "Searching..." : "Ask"}</span>
               </button>
             </div>
 
             {searchResult && (
-              <div className="mt-4 border border-verified bg-elevated p-3 text-xs">
-                <div className="flex items-center justify-between gap-2 font-medium text-verified">
-                  <span>Semantic Match Synthesis</span>
-                  {embeddingScore !== null && (
-                    <span className="stat">Cosine Similarity: {(embeddingScore * 100).toFixed(1)}%</span>
-                  )}
-                </div>
+              <div className="mt-4 border border-line-strong bg-elevated p-3 text-xs">
+                <p className="font-medium text-ink-soft">AI summary · advice only, check the sources yourself</p>
                 <p className="mt-1 text-ink">{searchResult}</p>
               </div>
             )}
+            {searchBlocked && <BlockedNotice blocked={searchBlocked} />}
           </form>
 
-          {/* Recharts Semantic Similarity Chart */}
-          <section className="border border-line bg-paper p-4">
-            <p className="eyebrow">Corpus Similarity &amp; Citation Impact</p>
-            <h3 className="mt-0.5 text-base font-semibold text-ink">Top Matching Research Topics</h3>
-            <div className="mt-4 h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={SIMILARITY_CHART_DATA} margin={{ top: 16, right: 16, left: 0, bottom: 24 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(23,35,29,0.14)" />
-                  <XAxis dataKey="topic" tick={{ fontSize: 11, fill: "#17231d" }} angle={-15} textAnchor="end" />
-                  <YAxis domain={[0.7, 1]} tick={{ fontSize: 12, fill: "#526055" }} />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey="cosineSim" name="Cosine Similarity" fill="#1a6666" radius={[2, 2, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </section>
-
-          {/* Corpus List */}
-          <section className="space-y-3">
-            <p className="eyebrow">Indexed Open-Source &amp; K-Dense Repositories</p>
-            <div className="grid gap-3 md:grid-cols-2">
-              {K_DENSE_CORPUS.map((item) => (
-                <article key={item.id} className="border border-line bg-paper p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="eyebrow">{item.source}</span>
-                    <span className="stat text-xs font-semibold text-verified">
-                      {(item.relevance * 100).toFixed(0)}% Match
-                    </span>
-                  </div>
-                  <h4 className="mt-1 text-base font-semibold text-ink">{item.title}</h4>
-                  <p className="mt-1.5 text-xs text-ink-soft">{item.summary}</p>
-                  <div className="mt-3 flex items-center justify-between border-t border-line pt-2 text-xs text-sage">
-                    <span className="stat">{item.citationCount} citations</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery(item.title);
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }}
-                      className="inline-flex min-h-10 items-center gap-1 border border-line-strong bg-elevated px-2.5 text-xs font-medium text-ink hover:border-ink"
-                    >
-                      <BookOpen className="size-3.5" aria-hidden />
-                      <span>Query Similar</span>
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
+          <section className="border border-line bg-paper p-4 text-sm text-ink-soft">
+            <p className="eyebrow">Research library</p>
+            <p className="mt-1">
+              No research library is connected yet, so there are no matched papers or similarity scores to show.
+            </p>
           </section>
         </div>
       )}
@@ -343,7 +242,7 @@ export function ScientificResearchHub() {
       {activeTab === "docs" && (
         <div className="space-y-5">
           <section className="border border-line-strong bg-paper p-4">
-            <p className="eyebrow">Gemini-4-Hydrogen Document Extraction</p>
+            <p className="eyebrow">AI document review</p>
             <h2 className="mt-1 text-lg font-semibold text-ink">Upload / Paste PDF, Word, Excel or Compliance Data</h2>
             <p className="mt-1 text-xs text-sage">
               Extract structured data, EUDR compliance flags, and summary points from complex agricultural audit documents.
@@ -392,16 +291,17 @@ export function ScientificResearchHub() {
                 className="inline-flex min-h-12 items-center gap-2 border border-ink bg-ink px-5 text-sm font-semibold text-paper hover:bg-ink-soft disabled:opacity-50"
               >
                 <Sparkles className="size-4" aria-hidden />
-                <span>{analyzingDoc ? "Analyzing Document..." : "Analyze with Gemini-4-Hydrogen"}</span>
+                <span>{analyzingDoc ? "Analyzing Document..." : "Review document"}</span>
               </button>
             </div>
 
             {docAnalysis && (
-              <div className="mt-4 border border-verified bg-elevated p-4 text-sm">
-                <p className="eyebrow text-verified">Extraction &amp; Compliance Audit Result</p>
+              <div className="mt-4 border border-line-strong bg-elevated p-4 text-sm">
+                <p className="eyebrow">AI review · advice only, a person decides compliance</p>
                 <p className="mt-1 whitespace-pre-wrap font-medium text-ink">{docAnalysis}</p>
               </div>
             )}
+            {docBlocked && <BlockedNotice blocked={docBlocked} />}
           </section>
         </div>
       )}
@@ -443,11 +343,13 @@ export function ScientificResearchHub() {
                   </select>
                 </div>
                 <div className="min-h-28 border border-line bg-elevated/60 p-3 text-sm text-ink">
-                  <p className="eyebrow text-verified">Translated Output</p>
-                  <p className="mt-1 font-medium">{translating ? "Translating live..." : translatedText ?? "Click translate..."}</p>
+                  <p className="eyebrow">Machine translation · check before sharing</p>
+                  <p className="mt-1 font-medium">{translating ? "Translating..." : translatedText ?? "Click translate..."}</p>
                 </div>
               </div>
             </div>
+
+            {translateBlocked && <BlockedNotice blocked={translateBlocked} />}
 
             <div className="mt-4 flex gap-2">
               <button
@@ -457,48 +359,20 @@ export function ScientificResearchHub() {
                 className="inline-flex min-h-12 items-center gap-2 border border-ink bg-ink px-5 text-sm font-semibold text-paper hover:bg-ink-soft disabled:opacity-50"
               >
                 <Volume2 className="size-4" aria-hidden />
-                <span>{translating ? "Translating..." : "Execute Speech-to-Speech Translation"}</span>
+                <span>{translating ? "Translating..." : "Translate text"}</span>
               </button>
             </div>
           </section>
         </div>
       )}
 
-      {/* TAB 4: Google Maps Grounding */}
+      {/* TAB 4: Map lookups (not connected) */}
       {activeTab === "maps" && (
         <div className="space-y-5">
           <section className="border border-line-strong bg-paper p-4">
-            <p className="eyebrow">Google Maps Platform &amp; Grounding API</p>
-            <h2 className="mt-1 text-lg font-semibold text-ink">Geospatial Intelligence &amp; Deforestation Alerts</h2>
-            <p className="mt-1 text-xs text-sage">
-              Query real-time geographic data, elevation contours, soil profiles, and transit corridors near origin plots.
-            </p>
-
-            <div className="mt-4 flex gap-2">
-              <input
-                type="text"
-                value={mapLocation}
-                onChange={(e) => setMapLocation(e.target.value)}
-                placeholder="Enter region or origin coordinate..."
-                className="min-h-12 flex-1 border border-line-strong bg-paper px-3 text-sm text-ink"
-              />
-              <button
-                type="button"
-                disabled={groundingMap}
-                onClick={() => void handleMapsGrounding()}
-                className="inline-flex min-h-12 shrink-0 items-center gap-2 border border-ink bg-ink px-5 text-sm font-semibold text-paper hover:bg-ink-soft disabled:opacity-50"
-              >
-                <MapPin className="size-4" aria-hidden />
-                <span>{groundingMap ? "Querying Maps..." : "Ground Location"}</span>
-              </button>
-            </div>
-
-            {mapGroundingResult && (
-              <div className="mt-4 border border-teal bg-elevated p-4 text-sm">
-                <p className="eyebrow text-teal">Google Maps Grounded Geospatial Report</p>
-                <p className="mt-1 font-medium text-ink">{mapGroundingResult}</p>
-              </div>
-            )}
+            <p className="eyebrow">Map lookups</p>
+            <h2 className="mt-1 text-lg font-semibold text-ink">Deforestation and land-cover checks</h2>
+            <BlockedNotice blocked={aiBlocked("AI_FEATURE_NOT_CONNECTED")} />
           </section>
         </div>
       )}
