@@ -122,10 +122,10 @@ export function AtlasScreen({ onNavigate }: { onNavigate?: (mode: "plot" | "vaul
     setSyncErr(null);
     setSyncMessage(null);
     try {
-      const res = await sync.flushPlotsToFirestore(plots.sealed);
+      const res = await sync.flushPlots(plots.sealed);
       if (res.uploaded > 0 || res.alreadySynced > 0) {
         setSyncMessage(
-          `Firestore flush complete: ${res.uploaded} uploaded, ${res.alreadySynced} already archived${res.skippedDemo > 0 ? `, ${res.skippedDemo} practice plots kept local` : ""}.`,
+          `Sync complete: ${res.uploaded} sent, ${res.alreadySynced} already received${res.skippedDemo > 0 ? `, ${res.skippedDemo} practice plots kept local` : ""}.`,
         );
       } else if (sync.flushError) {
         setSyncErr(sync.flushError);

@@ -24,7 +24,9 @@ import {
   type SupportedLang,
 } from "@/auctum/i18n";
 import { usePlotWalk } from "@/auctum/plotStore";
-import { initSyncMonitor, useSyncStatus } from "@/auctum/syncStatus";
+import { canSyncNow, initSyncMonitor, useSyncStatus } from "@/auctum/syncStatus";
+import { roleName, visibleModes } from "@/auctum/persona";
+import ConnectPanel from "./ConnectPanel";
 
 export type Mode =
   | "home"
@@ -229,7 +231,7 @@ function SyncIndicator({
   const queuedCount = queuedPlotIds.length;
 
   const ariaLabel = flushing
-    ? `Flushing ${flushingCount} sealed packet${flushingCount === 1 ? "" : "s"} to Firestore, last sync ${syncedText}, latency ${latencyText}.`
+    ? `Flushing ${flushingCount} sealed packet${flushingCount === 1 ? "" : "s"}, last sync ${syncedText}, latency ${latencyText}.`
     : isHealthy
       ? `Online, last sync ${syncedText}, latency ${latencyText}${queuedCount > 0 ? `, ${queuedCount} queued` : ""}. Activate to check sync now.`
       : `Offline or unreachable (${lastError ?? "no connection"}), last sync ${syncedText}. Activate to retry.`;
@@ -248,9 +250,9 @@ function SyncIndicator({
       aria-live="polite"
       title={
         flushing
-          ? `Flushing ${flushingCount} packet${flushingCount === 1 ? "" : "s"} to Firestore…`
+          ? `Flushing ${flushingCount} packet${flushingCount === 1 ? "" : "s"}…`
           : lastSyncedAt
-            ? `Last sync: ${new Date(lastSyncedAt).toLocaleString()} · Latency: ${latencyText}${queuedCount > 0 ? ` · ${queuedCount} queued for Firestore` : ""}`
+            ? `Last sync: ${new Date(lastSyncedAt).toLocaleString()} · Latency: ${latencyText}${queuedCount > 0 ? ` · ${queuedCount} waiting to send` : ""}`
             : "Click to verify connection and sync timestamp"
       }
       className={`inline-flex min-h-11 shrink-0 items-center gap-2 border px-2.5 text-left transition-colors ${
@@ -308,7 +310,7 @@ export function AuctumShell() {
   const [wizardStartStep, setWizardStartStep] = useState(0);
 
   const plots = usePlotWalk();
-  const { online, authUser, queuedPlotIds, flushPlotsToFirestore } = useSyncStatus();
+  const { online, authUser, link, revoked, queuedPlotIds, flushPlots } = useSyncStatus();
   const { seeded, markMemosReviewed } = useDemoTour();
   const sunlightMode = useFieldTools((s) => s.sunlightMode);
   const toggleSunlightMode = useFieldTools((s) => s.toggleSunlightMode);
@@ -330,11 +332,11 @@ export function AuctumShell() {
     return initSyncMonitor();
   }, [plots.hydrate, hydrateFieldTools]);
 
-  // Background flush whenever connectivity returns or collector authenticates with queued sealed plots.
+  // Background flush whenever connectivity returns, the phone is paired, or the collector signs in with queued sealed plots.
   useEffect(() => {
-    if (!online || !authUser?.emailVerified || queuedPlotIds.length === 0 || plots.status !== "ready") return;
-    void flushPlotsToFirestore(plots.sealed, { onlyQueued: true }).catch(() => {});
-  }, [online, authUser, queuedPlotIds.length, plots.status, plots.sealed, flushPlotsToFirestore]);
+    if (!canSyncNow({ online, authUser, link, revoked }) || queuedPlotIds.length === 0 || plots.status !== "ready") return;
+    void flushPlots(plots.sealed, { onlyQueued: true }).catch(() => {});
+  }, [online, authUser, link, revoked, queuedPlotIds.length, plots.status, plots.sealed, flushPlots]);
 
   useEffect(() => {
     if (seeded && (mode === "memos" || mode === "manual")) {
@@ -346,6 +348,14 @@ export function AuctumShell() {
     setMode(m);
     window.history.replaceState(null, "", `#${m}`);
   };
+
+  // If pairing narrows the role, leave any screen this handset may no longer use.
+  useEffect(() => {
+    if (link && !visibleModes(link.allowedModes).has(mode)) {
+      setMode("home");
+      window.history.replaceState(null, "", "#home");
+    }
+  }, [link, mode]);
 
   const openWizardAt = (step = 0) => {
     setWizardStartStep(step);
@@ -362,7 +372,10 @@ export function AuctumShell() {
   };
 
   // Find active station
-  const activeStation = STATIONS.find((s) => s.modes.some((m) => m.id === mode)) ?? STATIONS[0]!;
+  // A paired handset shows only the tools its role allows (collector: plots, intake, vault).
+  const allowed = visibleModes(link ? link.allowedModes : null);
+  const stations = STATIONS.map((st) => ({ ...st, modes: st.modes.filter((m) => allowed.has(m.id)) })).filter((st) => st.modes.length > 0);
+  const activeStation = stations.find((s) => s.modes.some((m) => m.id === mode)) ?? stations[0]!;
 
   return (
     <div className="burlap-canvas min-h-screen text-ink">
@@ -391,13 +404,23 @@ export function AuctumShell() {
                 {sunlightMode ? t(currentLang, "sunlightOn") : t(currentLang, "sunlightOff")}
               </span>
             </button>
-            <SyncIndicator currentLang={currentLang} onOpenAtlas={() => choose("atlas")} />
+            {link && (
+              <button
+                type="button"
+                onClick={() => choose("vault")}
+                title={t(currentLang, "connectEyebrow")}
+                className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border px-2.5 text-xs font-medium ${revoked ? "border-oxblood text-oxblood" : "border-verified text-verified"}`}
+              >
+                {revoked ? t(currentLang, "connectRevokedTitle") : roleName(link.actorRole, currentLang)}
+              </button>
+            )}
+            <SyncIndicator currentLang={currentLang} onOpenAtlas={() => choose(link ? "vault" : "atlas")} />
           </div>
         </div>
 
         {/* Primary Station Tabs: FARM, DOCK, VAULT */}
         <div className="mx-auto flex max-w-5xl gap-1.5 overflow-x-auto px-4 py-2.5 border-t border-line" role="tablist" aria-label="Field stations">
-          {STATIONS.map((station) => {
+          {stations.map((station) => {
             const isActive = activeStation.id === station.id;
             return (
               <button
@@ -484,7 +507,14 @@ export function AuctumShell() {
       {mode === "audit" && <OriginAuditScreen />}
       {mode === "pay" && <PaymentAttestScreen />}
       {mode === "container" && <ContainerScreen />}
-      {mode === "vault" && <VaultScreen onNavigate={(target) => choose(target)} />}
+      {mode === "vault" && (
+        <>
+          <div className="mx-auto max-w-5xl px-4 pt-4">
+            <ConnectPanel lang={currentLang} />
+          </div>
+          <VaultScreen onNavigate={(target) => choose(target)} />
+        </>
+      )}
       {mode === "memos" && <AudioMemoScreen />}
       {mode === "atlas" && <AtlasScreen onNavigate={(target) => choose(target)} />}
       {mode === "research" && <ScientificResearchHub />}
