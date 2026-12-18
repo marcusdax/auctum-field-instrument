@@ -284,6 +284,36 @@
         }
       },
       "required": ["plotId", "reason", "field", "createdBy", "createdAt"]
+    },
+    "CollectorToolEnablement": {
+      "title": "CollectorToolEnablement",
+      "description": "Synced modular field tool enablement preferences owned by the authenticated collector.",
+      "type": "object",
+      "properties": {
+        "toolId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "enabled": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "version": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["toolId", "ownerId", "enabled", "sortOrder", "version", "updatedAt"]
+    },
+    "CollectorToolAction": {
+      "title": "CollectorToolAction",
+      "description": "Idempotent SHA-256 field tool action summary synced from the offline outbox.",
+      "type": "object",
+      "properties": {
+        "actionId": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toolId": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "idempotencyKey": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "recordHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "capturedAt": { "type": "string", "minLength": 16, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actionId", "ownerId", "toolId", "farmId", "idempotencyKey", "recordHash", "capturedAt", "createdAt"]
     }
   },
   "firestore": {
@@ -294,6 +324,14 @@
     "/collectors/{userId}/memos/{memoId}": {
       "schema": { "$ref": "#/entities/AudioMemoAnalysis" },
       "description": "AI-transcribed and tagged field audio memo summaries owned by the authenticated collector."
+    },
+    "/collectors/{userId}/toolEnablements/{toolId}": {
+      "schema": { "$ref": "#/entities/CollectorToolEnablement" },
+      "description": "Per-collector modular tool enablement state and display order."
+    },
+    "/collectors/{userId}/toolActions/{actionId}": {
+      "schema": { "$ref": "#/entities/CollectorToolAction" },
+      "description": "Append-only idempotent field tool action receipts synced from the collector outbox."
     },
     "/tenants/{t}/plots/{plotId}": {
       "schema": { "$ref": "#/entities/TenantPlot" },

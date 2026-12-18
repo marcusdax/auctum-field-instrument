@@ -307,3 +307,70 @@ export async function uploadAudioMemoToFirestore(
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
+
+export type FirestoreToolEnablementInput = {
+  toolId: string;
+  enabled: boolean;
+  sortOrder: number;
+  version: number;
+};
+
+export async function syncToolEnablementToFirestore(
+  uid: string,
+  enablement: FirestoreToolEnablementInput,
+): Promise<void> {
+  const clients = getFirebaseClients();
+  if (!clients) return;
+  const safeId = enablement.toolId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40);
+  const path = `collectors/${uid}/toolEnablements/${safeId}`;
+  const ref = doc(clients.db, "collectors", uid, "toolEnablements", safeId);
+  try {
+    await setDoc(ref, {
+      toolId: safeId,
+      ownerId: uid,
+      enabled: Boolean(enablement.enabled),
+      sortOrder: Math.max(0, Math.min(50, Math.round(enablement.sortOrder))),
+      version: Math.max(1, Math.round(enablement.version)),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export type FirestoreToolActionInput = {
+  actionId: string;
+  idempotencyKey: string;
+  toolId: string;
+  farmId: string;
+  capturedAt: string;
+  recordHash: string;
+};
+
+export async function syncToolActionToFirestore(
+  uid: string,
+  action: FirestoreToolActionInput,
+): Promise<void> {
+  const clients = getFirebaseClients();
+  if (!clients) return;
+  const safeId = action.actionId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+  const path = `collectors/${uid}/toolActions/${safeId}`;
+  const ref = doc(clients.db, "collectors", uid, "toolActions", safeId);
+  try {
+    const existing = await getDoc(ref);
+    if (existing.exists()) return;
+    await setDoc(ref, {
+      actionId: safeId,
+      ownerId: uid,
+      toolId: action.toolId.slice(0, 40),
+      farmId: action.farmId.slice(0, 40),
+      idempotencyKey: action.idempotencyKey.slice(0, 64),
+      recordHash: action.recordHash.slice(0, 64),
+      capturedAt: action.capturedAt.slice(0, 40),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+

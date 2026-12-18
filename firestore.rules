@@ -3,10 +3,10 @@ rules_version = '2';
 // AUCTUM Field: Firestore rules.
 //
 // Model (docs/SECURITY.md + security_spec.md):
-// - Authenticated collectors with verified email flush sealed plot packets and
-//   AI-tagged audio memo analyses to /collectors/{userId}/plots/{plotId} and
-//   /collectors/{userId}/memos/{memoId}. No raw coordinates (geojson) or
-//   farmer personal details are ever stored in Firestore.
+// - Authenticated collectors with verified email flush sealed plot packets,
+//   AI-tagged audio memo analyses, modular tool enablement preferences, and
+//   append-only tool action receipts under /collectors/{userId}/. No raw
+//   coordinates (geojson) or farmer personal details are ever stored in Firestore.
 // - Each import house is a tenant (/tenants/{t}). Sealed plots and corrections
 //   are strictly append-only.
 // - Everything not explicitly matched is denied.
@@ -132,6 +132,38 @@ service cloud.firestore {
         && d.createdAt == request.time;
     }
 
+    function validToolEnablement(userId, toolId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['toolId', 'ownerId', 'enabled', 'sortOrder', 'version', 'updatedAt'])
+        && d.keys().hasAll(['toolId', 'ownerId', 'enabled', 'sortOrder', 'version', 'updatedAt'])
+        && toolId.matches('^[a-zA-Z0-9_\\-]{2,40}$')
+        && d.toolId == toolId
+        && d.ownerId is string && d.ownerId == userId && d.ownerId == request.auth.uid
+        && d.enabled is bool
+        && d.sortOrder is number && d.sortOrder >= 0 && d.sortOrder <= 50
+        && d.version is number && d.version >= 1 && d.version <= 1000000
+        && d.updatedAt == request.time;
+    }
+
+    function validToolAction(userId, actionId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'actionId', 'ownerId', 'toolId', 'farmId',
+          'idempotencyKey', 'recordHash', 'capturedAt', 'createdAt'])
+        && d.keys().hasAll([
+          'actionId', 'ownerId', 'toolId', 'farmId',
+          'idempotencyKey', 'recordHash', 'capturedAt', 'createdAt'])
+        && actionId.matches('^[a-zA-Z0-9_\\-]{4,64}$')
+        && d.actionId == actionId
+        && d.ownerId is string && d.ownerId == userId && d.ownerId == request.auth.uid
+        && d.toolId is string && d.toolId.matches('^[a-zA-Z0-9_\\-]{2,40}$')
+        && d.farmId is string && d.farmId.size() >= 2 && d.farmId.size() <= 40
+        && hex64(d.idempotencyKey)
+        && hex64(d.recordHash)
+        && isoTime(d.capturedAt)
+        && d.createdAt == request.time;
+    }
+
     function validCorrection(plotId) {
       let d = request.resource.data;
       return d.keys().hasOnly(['plotId', 'reason', 'field', 'note', 'createdBy', 'createdAt'])
@@ -158,6 +190,23 @@ service cloud.firestore {
         allow get: if isOwner(userId);
         allow list: if isOwner(userId); // path scopes to the owner; create enforces ownerId == userId
         allow create: if isOwner(userId) && validAudioMemo(userId, memoId);
+        allow update, delete: if false;
+      }
+
+      match /toolEnablements/{toolId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && validToolEnablement(userId, toolId);
+        allow update: if isOwner(userId)
+          && validToolEnablement(userId, toolId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enabled', 'sortOrder', 'version', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /toolActions/{actionId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && validToolAction(userId, actionId);
         allow update, delete: if false;
       }
     }

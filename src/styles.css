@@ -301,6 +301,237 @@
   will-change: transform, opacity;
 }
 
+@keyframes activePlotPinPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(39, 105, 59, 0.65);
+    transform: scale(0.94);
+  }
+  70% {
+    box-shadow: 0 0 0 16px rgba(39, 105, 59, 0);
+    transform: scale(1.08);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(39, 105, 59, 0);
+    transform: scale(0.94);
+  }
+}
+
+.active-plot-pin-pulse {
+  animation: activePlotPinPulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, box-shadow;
+}
+
+/* Burlap Bag / Woven Jute Sack Surfaces (auctum-platform aesthetic) */
+.burlap-canvas {
+  background-color: var(--color-paper);
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgb(109 89 45 / 0.045) 0px,
+      rgb(109 89 45 / 0.045) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgb(109 89 45 / 0.04) 0px,
+      rgb(109 89 45 / 0.04) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    repeating-linear-gradient(
+      45deg,
+      rgb(23 35 29 / 0.018) 0px,
+      rgb(23 35 29 / 0.018) 2px,
+      transparent 2px,
+      transparent 10px
+    ),
+    radial-gradient(ellipse at 50% 0%, rgb(233 226 214 / 0.55), transparent 72%);
+}
+
+.burlap-sack {
+  background-color: var(--color-paper-warm);
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgb(109 89 45 / 0.085) 0px,
+      rgb(109 89 45 / 0.085) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgb(109 89 45 / 0.075) 0px,
+      rgb(109 89 45 / 0.075) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgb(23 35 29 / 0.025) 0px,
+      rgb(23 35 29 / 0.025) 1px,
+      transparent 1px,
+      transparent 8px
+    );
+  box-shadow: inset 0 0 28px rgb(109 89 45 / 0.09);
+}
+
+.burlap-seam {
+  border-style: dashed;
+  border-color: rgb(109 89 45 / 0.42);
+}
+
+:root.sunlight .burlap-canvas {
+  background-color: var(--color-paper);
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgb(23 35 29 / 0.025) 0px,
+      rgb(23 35 29 / 0.025) 1px,
+      transparent 1px,
+      transparent 6px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgb(23 35 29 / 0.02) 0px,
+      rgb(23 35 29 / 0.02) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+}
+
+:root.sunlight .burlap-sack {
+  background-color: var(--color-paper-warm);
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgb(23 35 29 / 0.04) 0px,
+      rgb(23 35 29 / 0.04) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgb(23 35 29 / 0.035) 0px,
+      rgb(23 35 29 / 0.035) 1px,
+      transparent 1px,
+      transparent 5px
+    );
+  box-shadow: none;
+}
+
+/* Animated Directional Guidance Arrows (Plot Mapping -> EUDR Compliance) */
+@keyframes flowDashStream {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes arrowGlideX {
+  0%,
+  100% {
+    transform: translateX(-2px);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateX(3px);
+    opacity: 1;
+  }
+}
+
+@keyframes arrowGlideY {
+  0%,
+  100% {
+    transform: translateY(-2px);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateY(3px);
+    opacity: 1;
+  }
+}
+
+@keyframes chevronSequence {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: translateX(0);
+  }
+  45% {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+}
+
+@keyframes chevronSequenceDown {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: translateY(0);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+}
+
+@keyframes wizardSheetEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.flow-dash-line {
+  stroke-dasharray: 6 6;
+  animation: flowDashStream 1.1s linear infinite;
+}
+
+.arrow-glide-x {
+  animation: arrowGlideX 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.arrow-glide-y {
+  animation: arrowGlideY 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.chevron-wave-1 {
+  animation: chevronSequence 1.35s ease-in-out 0ms infinite;
+}
+
+.chevron-wave-2 {
+  animation: chevronSequence 1.35s ease-in-out 220ms infinite;
+}
+
+.chevron-wave-3 {
+  animation: chevronSequence 1.35s ease-in-out 440ms infinite;
+}
+
+.chevron-down-1 {
+  animation: chevronSequenceDown 1.35s ease-in-out 0ms infinite;
+}
+
+.chevron-down-2 {
+  animation: chevronSequenceDown 1.35s ease-in-out 220ms infinite;
+}
+
+.chevron-down-3 {
+  animation: chevronSequenceDown 1.35s ease-in-out 440ms infinite;
+}
+
+.wizard-enter {
+  animation: wizardSheetEnter 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -252,3 +252,62 @@ describe("collector sync & audio memos", () => {
   });
 });
 
+describe("collector modular field tools (toolEnablements & toolActions)", () => {
+  const cEnablePath = (uid = "collector1", toolId = "field_scouting") => `collectors/${uid}/toolEnablements/${toolId}`;
+  const cActionPath = (uid = "collector1", actionId = "ACT-261212-AB12C") => `collectors/${uid}/toolActions/${actionId}`;
+
+  function enableDoc(uid: string, over: Record<string, unknown> = {}) {
+    return {
+      toolId: "field_scouting",
+      ownerId: uid,
+      enabled: true,
+      sortOrder: 0,
+      version: 1,
+      updatedAt: serverTimestamp(),
+      ...over,
+    };
+  }
+
+  function actionDoc(uid: string, over: Record<string, unknown> = {}) {
+    return {
+      actionId: "ACT-261212-AB12C",
+      ownerId: uid,
+      toolId: "field_scouting",
+      farmId: "FARM-DL-01",
+      idempotencyKey: "a".repeat(64),
+      recordHash: "b".repeat(64),
+      capturedAt: "2026-12-12T10:15:00.000Z",
+      createdAt: serverTimestamp(),
+      ...over,
+    };
+  }
+
+  test("verified collector creates, updates, and lists own toolEnablements and creates/lists append-only toolActions", async () => {
+    await assertSucceeds(setDoc(doc(as("collector1"), cEnablePath()), enableDoc("collector1")));
+    await assertSucceeds(
+      updateDoc(doc(as("collector1"), cEnablePath()), {
+        enabled: false,
+        sortOrder: 3,
+        version: 2,
+        updatedAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(getDocs(collection(as("collector1"), "collectors/collector1/toolEnablements")));
+
+    await assertSucceeds(setDoc(doc(as("collector1"), cActionPath()), actionDoc("collector1")));
+    await assertSucceeds(getDoc(doc(as("collector1"), cActionPath())));
+    await assertSucceeds(getDocs(collection(as("collector1"), "collectors/collector1/toolActions")));
+  });
+
+  test("cross-user access, ghost fields, invalid hashes, and updates/deletes on toolActions are denied", async () => {
+    await assertFails(setDoc(doc(as("outsider"), cEnablePath("collector1")), enableDoc("collector1")));
+    await assertFails(setDoc(doc(as("collector1"), cEnablePath("collector1")), enableDoc("collector1", { sortOrder: 999 })));
+    await assertFails(setDoc(doc(as("collector1"), cActionPath("collector1")), actionDoc("collector1", { ghost: true })));
+    await assertFails(setDoc(doc(as("collector1"), cActionPath("collector1")), actionDoc("collector1", { idempotencyKey: "bad" })));
+
+    await setDoc(doc(as("collector1"), cActionPath()), actionDoc("collector1"));
+    await assertFails(updateDoc(doc(as("collector1"), cActionPath()), { farmId: "OTHER" }));
+    await assertFails(deleteDoc(doc(as("collector1"), cActionPath())));
+  });
+});
+

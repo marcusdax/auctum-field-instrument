@@ -1,11 +1,31 @@
 import path from "node:path";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+function suppressDisabledHmrSocket(): Plugin {
+  return {
+    name: "suppress-disabled-hmr-socket",
+    apply: "serve",
+    transform(code, id) {
+      if (id.includes("vite/dist/client/client.mjs")) {
+        return {
+          code: code.replace(
+            "const createWebSocketModuleRunnerTransport = (options) => {",
+            "const createWebSocketModuleRunnerTransport = () => ({ async connect() {}, disconnect() {}, send() {} });\nconst _unusedCreateWebSocketModuleRunnerTransport = (options) => {",
+          ),
+          map: null,
+        };
+      }
+      return undefined;
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    suppressDisabledHmrSocket(),
     react(),
     tailwindcss(),
     VitePWA({

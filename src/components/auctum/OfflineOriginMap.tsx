@@ -326,29 +326,39 @@ export function OfflineOriginMap({
           color,
           weight: p.plotId === selectedPlotId ? 3 : 2,
           fillColor: color,
-          fillOpacity: p.plotId === selectedPlotId ? 0.34 : 0.2,
+          fillOpacity: p.plotId === selectedPlotId ? 0.38 : 0.22,
         });
         poly.on("click", () => setSelectedPlotId(p.plotId));
         poly.addTo(group);
       } else {
         const pt = p.plot.geometry.at;
         bounds.extend([pt.lat, pt.lon]);
-        const marker = L.circleMarker([pt.lat, pt.lon], {
-          radius: p.plotId === selectedPlotId ? 9 : 7,
-          color,
-          weight: 2,
-          fillColor: color,
-          fillOpacity: 0.45,
+        const isActive = p.plotId === selectedPlotId || !p.demo;
+        const iconHtml = `<div class="${isActive ? "active-plot-pin-pulse" : ""}" style="width:14px;height:14px;border-radius:50%;background:${color};border:2px solid #ffffff;box-shadow:0 0 8px rgba(0,0,0,0.35);"></div>`;
+        const icon = L.divIcon({
+          className: "leaflet-plot-pin",
+          html: iconHtml,
+          iconSize: [14, 14],
+          iconAnchor: [7, 7],
         });
+        const marker = L.marker([pt.lat, pt.lon], { icon });
         marker.on("click", () => setSelectedPlotId(p.plotId));
         marker.addTo(group);
       }
 
       const c = plotCentroid(p);
       if (c) {
-        L.tooltip({ permanent: false, direction: "top" })
-          .setContent(`${p.plotId} · ${risk?.riskScore ?? 0}/100`)
-          .setLatLng([c.lat, c.lon]);
+        const isSelected = p.plotId === selectedPlotId;
+        const centroidIconHtml = `<div class="${isSelected ? "active-plot-pin-pulse" : ""}" style="width:12px;height:12px;border-radius:50%;background:${color};border:2px solid #ffffff;box-shadow:0 0 6px rgba(0,0,0,0.3);"></div>`;
+        const centroidIcon = L.divIcon({
+          className: "leaflet-centroid-pin",
+          html: centroidIconHtml,
+          iconSize: [12, 12],
+          iconAnchor: [6, 6],
+        });
+        const centroidMarker = L.marker([c.lat, c.lon], { icon: centroidIcon });
+        centroidMarker.on("click", () => setSelectedPlotId(p.plotId));
+        centroidMarker.addTo(group);
       }
     }
 
