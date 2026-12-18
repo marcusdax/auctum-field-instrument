@@ -8,7 +8,7 @@ import {
 } from "@/auctum/offlineRiskCalculator";
 import { getTileCacheStats, type TileCacheStats } from "@/auctum/offlineVectorTiles";
 import { usePlotWalk } from "@/auctum/plotStore";
-import { useSyncStatus } from "@/auctum/syncStatus";
+import { canSyncNow, useSyncStatus } from "@/auctum/syncStatus";
 
 const btn =
   "inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap border border-line-strong bg-elevated px-3 text-xs disabled:opacity-40";
@@ -114,8 +114,8 @@ export function CalibrationRadar({
       await sync.checkSync();
 
       const currentSync = useSyncStatus.getState();
-      if (currentSync.online && currentSync.authUser?.emailVerified && plots.sealed.some((p) => !p.demo && !currentSync.syncedPlotIds.includes(p.plotId))) {
-        const res = await currentSync.flushPlotsToFirestore(plots.sealed);
+      if (canSyncNow(currentSync) && plots.sealed.some((p) => !p.demo && !currentSync.syncedPlotIds.includes(p.plotId))) {
+        const res = await currentSync.flushPlots(plots.sealed);
         setTelemetryStatus(
           `Telemetry sweep complete · ${res.uploaded} plot packet(s) flushed to Firestore · ${verifyRes ? `${verifyRes.passed}/${verifyRes.total} SHA-256 intact` : "no plots yet"}.`,
         );

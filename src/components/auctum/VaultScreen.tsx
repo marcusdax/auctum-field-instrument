@@ -356,7 +356,7 @@ export function VaultScreen({ onNavigate }: { onNavigate?: (mode: VaultModeTarge
                   await sync.signIn();
                 }
                 const targets = selectedPlots.length > 0 ? selectedPlots : plots.sealed;
-                const res = await sync.flushPlotsToFirestore(targets);
+                const res = await sync.flushPlots(targets);
                 if (res.uploaded > 0 || res.alreadySynced > 0) {
                   setVaultMsg(`Firestore sync complete: ${res.uploaded} uploaded, ${res.alreadySynced} already synced.`);
                 } else if (sync.flushError) {
@@ -474,7 +474,7 @@ export function VaultScreen({ onNavigate }: { onNavigate?: (mode: VaultModeTarge
                             <>
                               <span aria-hidden>·</span>
                               <span className={sync.syncedPlotIds.includes(s.plotId) ? "text-verified" : "text-review"}>
-                                {sync.syncedPlotIds.includes(s.plotId) ? "Firestore synced" : "Vault queued"}
+                                {sync.syncedPlotIds.includes(s.plotId) ? (sync.link ? "Sent to AUCTUM" : "Synced (Firestore)") : "Waiting on phone"}
                               </span>
                             </>
                           )}

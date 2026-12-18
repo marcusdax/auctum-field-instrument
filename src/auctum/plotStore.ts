@@ -6,7 +6,7 @@
 import { create } from "zustand";
 import { deviceVault } from "./deviceVault";
 import { loadPlotState, SLOT, type PlotState } from "./plotPersistence";
-import { useSyncStatus } from "./syncStatus";
+import { canSyncNow, useSyncStatus } from "./syncStatus";
 import { newDraft, type PlotDraft, type SealedPlot } from "./plotWalk";
 
 export function nextPlotId(): string {
@@ -79,8 +79,8 @@ export const usePlotWalk = create<PlotWalkState>((set, get) => {
         if (!s.demo) {
           const sync = useSyncStatus.getState();
           sync.enqueuePlotId(s.plotId, s.demo);
-          if (sync.online && sync.authUser?.emailVerified) {
-            void sync.flushPlotsToFirestore(sealed, { onlyQueued: true }).catch(() => {});
+          if (canSyncNow(sync)) {
+            void sync.flushPlots(sealed, { onlyQueued: true }).catch(() => {});
           }
         }
       }
